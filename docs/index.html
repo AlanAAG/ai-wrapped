@@ -58,6 +58,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 aside h1 { font-size: clamp(36px, 5vw, 62px); font-weight: 850; letter-spacing: -.064em; word-spacing: .04em; line-height: .96; margin: 0 0 16px; max-width: 11ch; }
 p { margin: 0; color: var(--muted); line-height: 1.5; }
 .source { display: inline-block; color: var(--accent); margin-top: 14px; text-underline-offset: 4px; }
+#quick { margin-top: 14px; }
+#quick textarea { margin-top: 8px; }
+#quick-status { font-size: 13px; margin-top: 4px; }
+#open-chatgpt { margin: 0 0 0 8px; }
 fieldset { border: 0; border-top: 1px solid var(--line); padding: 15px 0 0; margin: 28px 0 0; min-width: 0; }
 legend { padding: 0 9px 0 0; font-weight: 800; }
 .toggle { display: flex; gap: 9px; align-items: center; font-size: 14px; min-height: 34px; margin-bottom: 8px; }
@@ -100,6 +104,12 @@ textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px s
     <h1 id="heading"></h1>
     <p id="intro"></p>
     <a class="source" id="source" href="https://github.com/AlanAAG/ai-wrapped" hidden></a>
+    <div id="quick" hidden>
+      <button id="copy-prompt" type="button"></button>
+      <a class="source" id="open-chatgpt" href="https://chatgpt.com/" hidden></a>
+      <textarea id="quick-prompt" rows="6" readonly hidden></textarea>
+      <p id="quick-status" role="status"></p>
+    </div>
     <fieldset id="share-options">
       <legend id="export-title"></legend>
       <label class="toggle"><input id="include" type="checkbox"><span id="include-label"></span></label>
@@ -117,7 +127,7 @@ textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px s
     <p id="privacy" class="fine-print"></p>
   </aside>
 </main>
-<script type="application/json" id="wrapped-state">{"stats": {"year": 2026, "total": 1842, "agents": {"codex": 1234, "claude": 608}, "sessions": 267, "activeDays": 142, "streak": 11, "busiestDay": 91, "hours": [56, 40, 28, 19, 9, 5, 6, 11, 18, 35, 52, 105, 94, 72, 82, 105, 133, 97, 106, 118, 136, 145, 289, 81], "weekdays": [250, 312, 294, 264, 282, 234, 206], "months": [71, 83, 90, 110, 114, 118, 144, 168, 208, 238, 343, 155], "themes": {"debug": 384, "building": 290, "design": 210, "business": 149, "shipping": 88, "research": 115}, "pitchMessages": 34, "pitchSessions": 21, "oddQuestion": "unexpected", "habits": {"retry": 43, "quick": 19, "thanks": 32, "please": 26}}, "lang": "es", "demo": true}</script>
+<script type="application/json" id="wrapped-state">{"stats": {"year": 2026, "total": 1842, "agents": {"codex": 1234, "claude": 608}, "sessions": 267, "activeDays": 142, "streak": 11, "busiestDay": 91, "hours": [56, 40, 28, 19, 9, 5, 6, 11, 18, 35, 52, 105, 94, 72, 82, 105, 133, 97, 106, 118, 136, 145, 289, 81], "weekdays": [250, 312, 294, 264, 282, 234, 206], "months": [71, 83, 90, 110, 114, 118, 144, 168, 208, 238, 343, 155], "themes": {"debug": 384, "building": 290, "design": 210, "business": 149, "shipping": 88, "research": 115}, "pitchMessages": 34, "pitchSessions": 21, "oddQuestion": "unexpected", "habits": {"retry": 43, "quick": 19, "thanks": 32, "please": 26}}, "lang": "es", "demo": true, "quickPrompt": "Make my AI Wrapped for this year using this conversation and any relevant memories or past-chat context you actually have. Do it now. Reply in my usual language if you know it.\n\nGive me 4\u20136 short story cards with punchy titles. Pick the most specific patterns you can support: my recurring topics, the idea I kept pitching, a delightfully random question or side quest, a catchphrase, and a playful alter ego. Write each with one concrete clue and one friendly joke. If context is thin, make a shorter recap and offer one optional question after it.\n\nLabel it \u201cBased on available context.\u201d Use only this year's context when you can date it. Skip uncertain claims about timing or frequency. Never invent a quote, count, project, or date, and never imply you reviewed my whole account. Keep names, raw messages, links, and sensitive details out of anything shareable.\n\nFinish with one standalone 9:16 Story card worth screenshotting. Use Canvas or a downloadable visual if you can create one in this chat; otherwise give me a compact, screenshot-ready text card. Keep the preview and the share card in this same reply."}</script>
 <script>(() => {
 'use strict';
 
@@ -547,6 +557,8 @@ function webBlob(selection) {
   page.querySelector('#position').textContent = '';
   page.querySelector('#card').removeAttribute('aria-label');
   page.querySelector('#status').textContent = '';
+  page.querySelector('#quick-status').textContent = '';
+  page.querySelector('#quick-prompt').textContent = '';
   page.querySelector('#caption-text').textContent = '';
   page.querySelector('#caption-text').hidden = true;
   return new Blob(['<!doctype html>\n', page.outerHTML], {type: 'text/html;charset=utf-8'});
@@ -582,7 +594,9 @@ const copy = {
   heading: state.demo ? t('Your year, in prompts.', 'Tu año en mensajes.') : t('The year you prompted.', 'Un año de hablar con la IA.'),
   intro: state.demo ? t('Explore a fictional year of Codex and Claude Code. Run the skill locally to make yours.', 'Explora un año ficticio de Codex y Claude Code. Ejecuta la skill en tu equipo para hacer el tuyo.')
     : t('Browse the cards and choose what goes into your export.', 'Explora las tarjetas y elige cuáles quieres compartir.'),
-  source: t('Get the skill on GitHub ↗', 'Consigue la skill en GitHub ↗'),
+  source: t('Install the skill ↗', 'Instalar la skill ↗'),
+  'copy-prompt': t('Copy prompt for ChatGPT', 'Copiar prompt para ChatGPT'),
+  'open-chatgpt': t('Open ChatGPT ↗', 'Abrir ChatGPT ↗'),
   'include-label': t('Include this card in exports', 'Incluir esta tarjeta en las descargas'),
   'story-png': t('Download Story PNG', 'Descargar Story PNG'),
   'story-pack': t('Selected Stories ZIP', 'Stories seleccionadas ZIP'),
@@ -597,6 +611,25 @@ const copy = {
 document.documentElement.lang = state.lang;
 for (const [id, text] of Object.entries(copy)) byId(id).textContent = text;
 byId('source').hidden = !state.demo || location.hostname !== 'alanaag.github.io';
+byId('quick').hidden = !state.quickPrompt;
+byId('open-chatgpt').hidden = true;
+byId('quick-prompt').hidden = true;
+byId('quick-prompt').setAttribute('aria-label', copy['copy-prompt']);
+byId('copy-prompt').addEventListener('click', async () => {
+  const status = byId('quick-status');
+  try {
+    await navigator.clipboard.writeText(state.quickPrompt);
+    status.textContent = t('Copied. Paste it into a ChatGPT conversation.', 'Copiado. Pégalo en una conversación de ChatGPT.');
+  } catch (_) {
+    const prompt = byId('quick-prompt');
+    prompt.value = state.quickPrompt;
+    prompt.hidden = false;
+    prompt.focus();
+    prompt.select();
+    status.textContent = t('Copy the selected prompt and paste it into a ChatGPT conversation.', 'Copia el prompt seleccionado y pégalo en una conversación de ChatGPT.');
+  }
+  byId('open-chatgpt').hidden = false;
+});
 byId('steps').setAttribute('aria-label', t('Story cards', 'Tarjetas del resumen'));
 byId('back').setAttribute('aria-label', t('Previous card', 'Tarjeta anterior'));
 byId('next').setAttribute('aria-label', t('Next card', 'Siguiente tarjeta'));

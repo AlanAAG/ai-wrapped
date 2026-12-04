@@ -426,6 +426,8 @@ function webBlob(selection) {
   page.querySelector('#position').textContent = '';
   page.querySelector('#card').removeAttribute('aria-label');
   page.querySelector('#status').textContent = '';
+  page.querySelector('#quick-status').textContent = '';
+  page.querySelector('#quick-prompt').textContent = '';
   page.querySelector('#caption-text').textContent = '';
   page.querySelector('#caption-text').hidden = true;
   return new Blob(['<!doctype html>\n', page.outerHTML], {type: 'text/html;charset=utf-8'});
@@ -461,7 +463,9 @@ const copy = {
   heading: state.demo ? t('Your year, in prompts.', 'Tu año en mensajes.') : t('The year you prompted.', 'Un año de hablar con la IA.'),
   intro: state.demo ? t('Explore a fictional year of Codex and Claude Code. Run the skill locally to make yours.', 'Explora un año ficticio de Codex y Claude Code. Ejecuta la skill en tu equipo para hacer el tuyo.')
     : t('Browse the cards and choose what goes into your export.', 'Explora las tarjetas y elige cuáles quieres compartir.'),
-  source: t('Get the skill on GitHub ↗', 'Consigue la skill en GitHub ↗'),
+  source: t('Install the skill ↗', 'Instalar la skill ↗'),
+  'copy-prompt': t('Copy prompt for ChatGPT', 'Copiar prompt para ChatGPT'),
+  'open-chatgpt': t('Open ChatGPT ↗', 'Abrir ChatGPT ↗'),
   'include-label': t('Include this card in exports', 'Incluir esta tarjeta en las descargas'),
   'story-png': t('Download Story PNG', 'Descargar Story PNG'),
   'story-pack': t('Selected Stories ZIP', 'Stories seleccionadas ZIP'),
@@ -476,6 +480,25 @@ const copy = {
 document.documentElement.lang = state.lang;
 for (const [id, text] of Object.entries(copy)) byId(id).textContent = text;
 byId('source').hidden = !state.demo || location.hostname !== 'alanaag.github.io';
+byId('quick').hidden = !state.quickPrompt;
+byId('open-chatgpt').hidden = true;
+byId('quick-prompt').hidden = true;
+byId('quick-prompt').setAttribute('aria-label', copy['copy-prompt']);
+byId('copy-prompt').addEventListener('click', async () => {
+  const status = byId('quick-status');
+  try {
+    await navigator.clipboard.writeText(state.quickPrompt);
+    status.textContent = t('Copied. Paste it into a ChatGPT conversation.', 'Copiado. Pégalo en una conversación de ChatGPT.');
+  } catch (_) {
+    const prompt = byId('quick-prompt');
+    prompt.value = state.quickPrompt;
+    prompt.hidden = false;
+    prompt.focus();
+    prompt.select();
+    status.textContent = t('Copy the selected prompt and paste it into a ChatGPT conversation.', 'Copia el prompt seleccionado y pégalo en una conversación de ChatGPT.');
+  }
+  byId('open-chatgpt').hidden = false;
+});
 byId('steps').setAttribute('aria-label', t('Story cards', 'Tarjetas del resumen'));
 byId('back').setAttribute('aria-label', t('Previous card', 'Tarjeta anterior'));
 byId('next').setAttribute('aria-label', t('Next card', 'Siguiente tarjeta'));

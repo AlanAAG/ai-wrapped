@@ -49,6 +49,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 aside h1 { font-size: clamp(36px, 5vw, 62px); font-weight: 850; letter-spacing: -.064em; word-spacing: .04em; line-height: .96; margin: 0 0 16px; max-width: 11ch; }
 p { margin: 0; color: var(--muted); line-height: 1.5; }
 .source { display: inline-block; color: var(--accent); margin-top: 14px; text-underline-offset: 4px; }
+#quick { margin-top: 14px; }
+#quick textarea { margin-top: 8px; }
+#quick-status { font-size: 13px; margin-top: 4px; }
+#open-chatgpt { margin: 0 0 0 8px; }
 fieldset { border: 0; border-top: 1px solid var(--line); padding: 15px 0 0; margin: 28px 0 0; min-width: 0; }
 legend { padding: 0 9px 0 0; font-weight: 800; }
 .toggle { display: flex; gap: 9px; align-items: center; font-size: 14px; min-height: 34px; margin-bottom: 8px; }

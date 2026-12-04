@@ -326,6 +326,8 @@ def viewer(state):
     template = (ASSETS / 'viewer.html').read_text(encoding='utf-8')
     style = (ASSETS / 'viewer.css').read_text(encoding='utf-8')
     script = (ASSETS / 'viewer.js').read_text(encoding='utf-8')
+    if state.get('demo'):
+        state = {**state, 'quickPrompt': (ASSETS / 'chatgpt-prompt.txt').read_text(encoding='utf-8').strip()}
     data = json.dumps(state, ensure_ascii=True).replace('<', '\\u003c')
     return template.replace('@@STYLE@@', style).replace('@@SCRIPT@@', script).replace('@@DATA@@', data)
 
