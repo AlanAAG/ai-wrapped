@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#171713">
+<title>AI Wrapped</title>
+<style>@@STYLE@@</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="wordmark"><span aria-hidden="true">✳</span> AI Wrapped</div>
+  <span id="edition" class="edition"></span>
+</header>
+<main>
+  <section class="story" aria-label="AI Wrapped">
+    <div id="steps" class="steps" role="group"></div>
+    <div class="frame">
+      <canvas id="card" width="1080" height="1920" role="img"></canvas>
+    </div>
+    <div class="story-nav">
+      <button id="back" type="button">←</button>
+      <span id="position" aria-live="polite"></span>
+      <button id="next" type="button">→</button>
+    </div>
+  </section>
+  <aside>
+    <h1 id="heading"></h1>
+    <p id="intro"></p>
+    <a class="source" id="source" href="https://github.com/AlanAAG/ai-wrapped" hidden></a>
+    <fieldset id="share-options">
+      <legend id="export-title"></legend>
+      <label class="toggle"><input id="include" type="checkbox"><span id="include-label"></span></label>
+      <div class="actions">
+        <button id="story-png" type="button"></button>
+        <button id="feed-png" type="button"></button>
+        <button id="pdf" type="button"></button>
+        <button id="web" type="button"></button>
+      </div>
+      <button id="caption" class="caption" type="button"></button>
+      <textarea id="caption-text" rows="5" readonly hidden></textarea>
+      <p id="status" role="status"></p>
+    </fieldset>
+    <p id="privacy" class="fine-print"></p>
+  </aside>
+</main>
+<script type="application/json" id="wrapped-state">@@DATA@@</script>
+<script>(() => {
+@@SCRIPT@@
+})();</script>
+</body>
+</html>

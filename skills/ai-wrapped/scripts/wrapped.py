@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""Read local session logs and build an offline viewer from aggregate metrics."""
+
+import argparse
+from collections import Counter
+from datetime import datetime, timedelta
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+
+ASSETS = Path(__file__).resolve().parents[1] / 'assets'
+AGENTS = {'codex': 'Codex', 'claude': 'Claude Code'}
+THEMES = {
+    'debug': r'\b(debug\w*|bug[s]?|error\w*|fix\w*|arregl\w*|corrig\w*|fall[ao]\w*)\b',
+    'design': r'\b(design\w*|diseñ\w*|css|ui|ux|layout|typography|tipograf\w*)\b',
+    'research': r'\b(research\w*|investig\w*|compar\w*|explain\w*|explica\w*|summari[sz]\w*|resum\w*)\b',
+    'shipping': r'\b(deploy\w*|ship\w*|release\w*|publish\w*|publica\w*|launch\w*|lanza\w*)\b',
+    'building': r'\b(build\w*|implement\w*|crea\w*|constru\w*|develop\w*|desarroll\w*)\b',
+}
+HABITS = {
+    'retry': r'\b(try again|one more time|intenta otra vez|inténtalo de nuevo|otra vez|de nuevo)\b',
+    'quick': r'\b(quick question|quick fix|just one thing|pregunta rápida|cambio rápido|solo una cosa)\b',
+    'thanks': r'\b(thanks|thank you|gracias)\b',
+    'please': r'\b(please|pls|por favor|porfa)\b',
+}
+THEMES = {key: re.compile(rule, re.I) for key, rule in THEMES.items()}
+HABITS = {key: re.compile(rule, re.I) for key, rule in HABITS.items()}
+WRAPPER = re.compile(
+    r'<(system-reminder|environment_context|user-prompt-submit-hook|local-command-stdout|local-command-stderr)\b[^>]*>.*?</\1>',
+    re.I | re.S,
+)
+GENERATED = re.compile(
+    r'^\s*(?:<(?:(?:system-reminder|environment_context|user-prompt-submit-hook|local-command-[\w-]+|command-name|command-message|command-args|task-notification|subagent_notification|resume-summary|collaboration_event)\b|/?skills_instructions\b)|'
+    r'# AGENTS\.md instructions for\b|This session is being continued from a previous conversation\b)',
+    re.I,
+)
+
+
+def dictionary(value):
+    return value if isinstance(value, dict) else {}
+
+
+def human_text(content, block_types):
+    if isinstance(content, list):
+        blocks = [dictionary(block) for block in content]
+        if any(block.get('type') == 'tool_result' for block in blocks):
+            return ''
+        content = '\n'.join(block['text'] for block in blocks
+                            if block.get('type') in block_types and isinstance(block.get('text'), str))
+    if not isinstance(content, str):
+        return ''
+    text = content.strip()
+    text = WRAPPER.sub('', text).strip()
+    if GENERATED.match(text) or text == 'Warmup':
+        return ''
+    return text
+
+
+def event_time(value, zone):
+    if not isinstance(value, str):
+        return None
+    try:
+        instant = datetime.fromisoformat(value.replace('Z', '+00:00'))
+        return instant.astimezone(zone) if instant.tzinfo is not None else None
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def features(text):
+    # Only fixed categories leave this function. Never return source text or excerpts.
+    themes = tuple(key for key, rule in THEMES.items() if rule.search(text))
+    habits = tuple(key for key, rule in HABITS.items() if rule.search(text))
+    return themes, habits
+
+
+def read_session(path, agent, year, zone, diagnostics):
+    session = None
+    primary, fallback = [], []
+    mirrored_user_record = False
+    generated_session = False
+    try:
+        with path.open(encoding='utf-8', errors='replace') as source:
+            for line in source:
+                try:
+                    record = dictionary(json.loads(line))
+                except (ValueError, RecursionError):
+                    diagnostics['unreadable_rows'] += 1
+                    continue
+                kind = record.get('type')
+                payload = dictionary(record.get('payload'))
+                if agent == 'codex':
+                    if kind == 'session_meta':
+                        session = payload.get('id') or session
+                        origin = payload.get('source')
+                        if 'subagent' in dictionary(origin) or origin == 'subagent':
+                            generated_session = True
+                            break
+                    if kind == 'event_msg' and payload.get('type') == 'user_message':
+                        content, target = payload.get('message'), primary
+                        mirrored_user_record = True
+                    elif kind == 'response_item' and payload.get('role') == 'user' and payload.get('type') == 'message':
+                        content, target = payload.get('content'), fallback
+                    else:
+                        continue
+                    message_id = payload.get('id')
+                    blocks = {'input_text', 'text'}
+                else:
+                    if kind != 'user' or any(record.get(flag) for flag in (
+                        'isSidechain', 'isMeta', 'isReplay', 'isSynthetic', 'parent_tool_use_id', 'sourceToolAssistantUUID',
+                    )):
+                        continue
+                    if dictionary(record.get('origin')).get('kind') in {'agent', 'task-notification', 'teammate', 'system'}:
+                        continue
+                    session = record.get('sessionId') or session
+                    message = dictionary(record.get('message'))
+                    if message.get('role') not in (None, 'user'):
+                        continue
+                    content, target = message.get('content'), primary
+                    message_id = record.get('uuid')
+                    blocks = {'text'}
+                stamp = event_time(record.get('timestamp'), zone)
+                if stamp is None or stamp.year != year:
+                    continue
+                text = human_text(content, blocks)
+                if text:
+                    target.append((stamp, message_id if isinstance(message_id, str) else None, features(text)))
+    except OSError:
+        diagnostics['unreadable_files'] += 1
+    if generated_session:
+        return None, []
+    return session if isinstance(session, str) else None, primary if mirrored_user_record or agent == 'claude' else fallback
+
+
+def session_files(roots):
+    seen = set()
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for directory, folders, files in os.walk(root, followlinks=False):
+            folders[:] = sorted(folder for folder in folders if folder != 'subagents')
+            for name in sorted(files):
+                path = Path(directory, name)
+                if path.suffix != '.jsonl' or path.is_symlink() or not path.is_file():
+                    continue
+                resolved = path.resolve()
+                if resolved not in seen:
+                    seen.add(resolved)
+                    yield resolved
+
+
+def collect(roots, year, zone):
+    diagnostics, counts, hour, weekdays, months = (Counter() for _ in range(5))
+    days, themes, habits = Counter(), Counter(), Counter()
+    sessions, seen = set(), set()
+    for agent, directories in roots.items():
+        for path in session_files(directories):
+            diagnostics['files'] += 1
+            session, entries = read_session(path, agent, year, zone, diagnostics)
+            session_key = (agent, session or path.name)
+            repeated_at = Counter()
+            for stamp, message_id, (labels, phrases) in entries:
+                # Identical wording can be a new message. Fall back to a per-timestamp ordinal.
+                repeated_at[stamp] += 1
+                key = (agent, message_id) if message_id else (*session_key, stamp, repeated_at[stamp])
+                if key in seen:
+                    continue
+                seen.add(key)
+                sessions.add(session_key)
+                counts[agent] += 1
+                hour[stamp.hour] += 1
+                weekdays[stamp.weekday()] += 1
+                months[stamp.month] += 1
+                days[stamp.date()] += 1
+                themes.update(labels)
+                habits.update(phrases)
+    previous, streak, best_streak = None, 0, 0
+    for day in sorted(days):
+        streak = streak + 1 if previous and day - previous == timedelta(days=1) else 1
+        best_streak = max(best_streak, streak)
+        previous = day
+    return {
+        'year': year, 'total': sum(counts.values()), 'agents': dict(counts), 'sessions': len(sessions),
+        'activeDays': len(days), 'streak': best_streak, 'busiestDay': max(days.values(), default=0),
+        'hours': [hour[i] for i in range(24)], 'weekdays': [weekdays[i] for i in range(7)],
+        'months': [months[i] for i in range(1, 13)], 'themes': dict(themes), 'habits': dict(habits),
+    }, diagnostics
+
+
+def demo(year):
+    return {
+        'year': year, 'total': 1842, 'agents': {'codex': 1234, 'claude': 608}, 'sessions': 267,
+        'activeDays': 142, 'streak': 11, 'busiestDay': 91,
+        'hours': [56,40,28,19,9,5,6,11,18,35,52,105,94,72,82,105,133,97,106,118,136,145,289,81],
+        'weekdays': [250,312,294,264,282,234,206],
+        'months': [71,83,90,110,114,118,144,168,208,238,343,155],
+        'themes': {'debug': 384, 'building': 290, 'design': 210, 'shipping': 88, 'research': 115},
+        'habits': {'retry': 43, 'quick': 19, 'thanks': 32, 'please': 26},
+    }
+
+
+def viewer(state):
+    template = (ASSETS / 'viewer.html').read_text(encoding='utf-8')
+    style = (ASSETS / 'viewer.css').read_text(encoding='utf-8')
+    script = (ASSETS / 'viewer.js').read_text(encoding='utf-8')
+    data = json.dumps(state, ensure_ascii=True).replace('<', '\\u003c')
+    return template.replace('@@STYLE@@', style).replace('@@SCRIPT@@', script).replace('@@DATA@@', data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--year', type=int, help='calendar year (default: current local year)')
+    parser.add_argument('--agent', choices=('all', *AGENTS), default='all')
+    parser.add_argument('--lang', choices=('en', 'es'), default='en')
+    parser.add_argument('--timezone', help='IANA timezone, e.g. Asia/Shanghai (default: system local)')
+    parser.add_argument('--codex-dir', type=Path, help='override the Codex session directory')
+    parser.add_argument('--claude-dir', type=Path, help='override the Claude Code project log directory')
+    parser.add_argument('--demo', action='store_true', help='use synthetic data without reading logs')
+    parser.add_argument('--output', type=Path, help='path to a new HTML file (default: a private temporary folder)')
+    options = parser.parse_args()
+    try:
+        zone = ZoneInfo(options.timezone) if options.timezone else None
+    except (ZoneInfoNotFoundError, ValueError):
+        parser.error('unknown timezone. Use an IANA name and install system timezone data if needed.')
+    year = datetime.now(zone).year if options.year is None else options.year
+    if not 1 <= year <= 9999:
+        parser.error('year must be between 1 and 9999')
+    if options.demo:
+        stats = demo(year)
+    else:
+        codex_home = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex').expanduser()
+        claude_home = Path(os.environ.get('CLAUDE_CONFIG_DIR') or Path.home() / '.claude').expanduser()
+        defaults = {
+            'codex': [options.codex_dir.expanduser()] if options.codex_dir else [codex_home / 'sessions', codex_home / 'archived_sessions'],
+            'claude': [options.claude_dir.expanduser()] if options.claude_dir else [claude_home / 'projects'],
+        }
+        roots = {key: defaults[key] for key in AGENTS if options.agent in ('all', key)}
+        stats, diagnostics = collect(roots, year, zone)
+        print(f"Scanned {diagnostics['files']:,} log files. Unreadable files: {diagnostics['unreadable_files']:,}. "
+              f"Skipped malformed rows: {diagnostics['unreadable_rows']:,}.", file=sys.stderr)
+        if not stats['total']:
+            sys.exit(f'No recognized text messages for {year}. Check --year / --agent, set a log directory, or try --demo.')
+    if options.output:
+        output = options.output.expanduser().resolve()
+    else:
+        output = Path(tempfile.mkdtemp(prefix=f'ai-wrapped-{year}-')) / 'index.html'
+    try:
+        with os.fdopen(os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='utf-8') as handle:
+            handle.write(viewer({'stats': stats, 'lang': options.lang, 'demo': options.demo}))
+    except OSError as error:
+        sys.exit(f'Could not create viewer: {error.strerror}. Choose a new filename in an existing directory.')
+    print(output)
+
+
+if __name__ == '__main__':
+    main()

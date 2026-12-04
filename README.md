@@ -1,0 +1,61 @@
+# AI Wrapped
+
+Tu año con Codex y Claude Code, contado en tarjetas. Descubre a qué hora apareces más, cuándo fue tu mejor racha, cuántas veces pediste otro intento y cuál fue tu alter ego. Las métricas salen de tus registros locales y los chistes vienen incluidos.
+
+Abre [`docs/index.html`](docs/index.html) en tu navegador para probar la demo con datos ficticios.
+
+## Haz el tuyo
+
+Necesitas Python 3.9 o posterior. Desde una copia del repo, ejecuta:
+
+```bash
+python3 skills/ai-wrapped/scripts/wrapped.py --lang es
+```
+
+Abre en tu navegador el archivo HTML que indica la terminal. Por defecto usa el año actual, la hora local y los dos agentes disponibles. Funciona sin API key ni dependencias de Python. En macOS, puedes generar y abrir el visor en un solo paso:
+
+```bash
+open "$(python3 skills/ai-wrapped/scripts/wrapped.py --lang es)"
+```
+
+También lo puedes instalar como skill en macOS o Linux:
+
+```bash
+bash install.sh both
+```
+
+Abre una sesión nueva del agente y ejecuta `$ai-wrapped` en Codex o `/ai-wrapped` en Claude Code. Puedes instalar solo uno con `bash install.sh codex` o `bash install.sh claude`.
+
+| Opción | Qué cambia |
+| --- | --- |
+| `--year 2025` | Elige un año calendario. |
+| `--agent codex` o `--agent claude` | Usa solo los registros de ese agente. |
+| `--timezone Asia/Shanghai` | Cambia cómo se agrupan los mensajes por hora, día y año. |
+| `--lang en` | Genera las tarjetas en inglés. |
+| `--demo` | Usa datos ficticios y omite la lectura de registros. |
+| `--codex-dir RUTA` o `--claude-dir RUTA` | Usa otra carpeta de sesiones. |
+
+## Comparte lo que tú elijas
+
+- **Instagram.** Descarga la tarjeta actual como PNG 1080 × 1920 para Stories o 1080 × 1350 para el feed. Puedes descargar varias para un carrusel.
+- **LinkedIn.** Usa **PDF de LinkedIn** para descargar las tarjetas seleccionadas en un solo documento. En LinkedIn, crea un post y adjunta el PDF como documento. **Ver texto para el post** prepara un borrador a partir de tu selección. [Ayuda de LinkedIn](https://www.linkedin.com/help/linkedin/answer/a523060/)
+- **Link público.** Revisa las tarjetas que quieras compartir y descarga **Página web HTML**. Sube ese `index.html` a tu propio sitio o a una carpeta `docs/` en tu repo, y selecciona esa rama y carpeta como origen de GitHub Pages. El export guarda solo las tarjetas seleccionadas. [Configurar GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+## Privacidad y cobertura
+
+El generador lee logs JSONL locales de Codex (`sessions` y `archived_sessions`) y Claude Code (`projects`). Procesa el texto en memoria y escribe únicamente datos agregados y etiquetas predefinidas. Los archivos generados no incluyen citas de prompts, respuestas, nombres de proyectos, rutas de los logs, identificadores ni fechas exactas de actividad. El visor y sus descargas funcionan sin servidor, telemetría, llamadas a modelos ni recursos externos. El HTML local conserva los agregados para generar las tarjetas. Para compartir, usa el HTML exportado desde el visor y revisa su contenido antes de publicarlo.
+
+Los recuentos se limitan a mensajes de texto que el lector reconoce en los logs disponibles. La cobertura depende del dispositivo, la retención y el formato de tus registros. Se excluyen chats web, Cowork, Cursor y otros agentes. Los mensajes solo con imágenes no se cuentan. Las categorías y frases se detectan por palabras clave en español e inglés, así que sirven como pistas. El alter ego es un chiste.
+
+## English quick start
+
+Run `python3 skills/ai-wrapped/scripts/wrapped.py` and open the HTML path it prints. Or run `bash install.sh both` and start a new Codex or Claude Code session to use the AI Wrapped skill. Add `--demo` for a switch-off-your-Wi-Fi example with synthetic data. The viewer exports Instagram PNGs, a LinkedIn document, a caption draft and an offline web page.
+
+## Desarrollo
+
+```bash
+python3 -m unittest discover -s tests
+node --check skills/ai-wrapped/assets/viewer.js
+```
+
+La demo de `docs/` se genera con la misma plantilla del visor y `--demo --lang es --year 2026`. Si cambias la plantilla, genera la demo en una ruta nueva con `--output` y reemplaza `docs/index.html` con ese resultado.

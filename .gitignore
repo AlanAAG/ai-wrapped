@@ -1,0 +1,17 @@
+# Your mined chat data stays on your laptop
+*.json
+data/
+build/private.html
+.DS_Store
+
+# The original personal prototype and its raw-data scripts stay local.
+/AUDIT.md
+/prompt.txt
+/build/
+/my-wrapped/
+/scripts/
+
+/.firecrawl/
+/ai-wrapped-*/
+/wrapped-output/
+__pycache__/
