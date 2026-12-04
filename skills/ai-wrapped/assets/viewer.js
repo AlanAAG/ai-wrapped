@@ -19,102 +19,121 @@ const habitLabels = {
 };
 
 function top(entries) {
-  return Object.entries(entries).sort(([, a], [, b]) => b - a);
+  return Object.entries(entries).sort(([keyA, a], [keyB, b]) =>
+    b - a || (keyA > keyB) - (keyA < keyB));
 }
+
+const cardStyles = [
+  ['cover', 'orbit', '#eff957', '#19170f', '#a9b124'],
+  ['volume', 'stack', '#243228', '#fbf3de', '#accd8e'],
+  ['hours', 'bars', '#302657', '#fff2e4', '#ff9db1'],
+  ['season', 'bars', '#ff9767', '#311b1c', '#d56746'],
+  ['themes', 'ranking', '#afd0ff', '#161b3a', '#699be3'],
+  ['pitches', 'stack', '#582325', '#ffedc5', '#f19a62'],
+  ['odd', 'orbit', '#f7b7cb', '#442047', '#ba5797'],
+  ['habit', 'loop', '#202029', '#fff5d7', '#fd769c'],
+  ['persona', 'burst', '#c9b4ff', '#21183f', '#966bf5'],
+  ['split', 'split', '#252818', '#faf2de', '#eff957'],
+];
+const cardOrder = cardStyles.map(([id]) => id);
+
+const personas = {
+  debug: [t('Bug detective', 'Detective de bugs'), t('The plot twist was in the logs.', 'El giro de trama estaba en los logs.')],
+  design: [t('Pixel lawyer', 'Abogado del píxel'), t('Yes, the spacing was evidence.', 'Sí, el espaciado era evidencia.')],
+  research: [t('Tab collector', 'Coleccionista de pestañas'), t('One source is a starting point.', 'Una fuente es apenas el principio.')],
+  shipping: [t('Release captain', 'Capitán del deploy'), t('Your favorite tense is “shipped”.', 'Tu verbo favorito es «publicar».')],
+  business: [t('Serial pitcher', 'Pitcher en serie'), t('Step one: open another deck.', 'Paso uno: abrir otro deck.')],
+  automating: [t('Automation fan', 'Fan de automatizar'), t('Doing it twice was one time too many.', 'Hacerlo dos veces ya era demasiado.')],
+  writing: [t('Draft whisperer', 'Editor incansable'), t('It just needed one more pass.', 'Solo faltaba una última pasada.')],
+  building: [t('Prototype machine', 'Fábrica de prototipos'), t('It started as a tiny project.', 'Empezó como un proyectito.')],
+};
+const moments = {
+  hypothetical: [t('What if…?', '¿Y si…?'), t('One hypothetical was enough to open a new tab.', 'Una hipótesis bastó para abrir otra pestaña.')],
+  confession: [t('The disclaimer', 'La confesión'), t('The question came with its own warning label.', 'La pregunta venía con su propia advertencia.')],
+  unexpected: [t('Plot twist', 'Giro de trama'), t('An unexpected subject sent the conversation off-script.', 'Un tema inesperado sacó la conversación del guion.')],
+};
+const habitJokes = {
+  retry: t('The first draft was a warm-up.', 'El primer intento era de calentamiento.'),
+  quick: t('“Quick” is between you and your browser tabs.', 'Lo de «rápida» queda entre tú y tus pestañas.'),
+  thanks: t('Keeping it classy in case the robots remember.', 'Buena educación, por si los robots se acuerdan.'),
+  please: t('Polite. Persistent. Probably still waiting on the build.', 'Amable. Insistente. Seguramente esperando el build.'),
+};
 
 function buildCards(s) {
   const cards = [];
-  const add = (id, tag, title, metric, detail, joke, art, extra = {}) =>
-    cards.push({id, tag, title, metric, detail, joke, art, ...extra});
-  const sources = top(s.agents).map(([key]) => labels[key]);
+  const add = (id, tag, title, metric, detail, joke, extra = {}) =>
+    cards.push({id, tag, title, metric, detail, joke, ...extra});
   const locale = es ? 'es' : 'en';
-  const month = index => titleCase(new Intl.DateTimeFormat(locale, {month: 'long', timeZone: 'UTC'})
-    .format(new Date(Date.UTC(2000, index, 1))));
-  const weekday = index => titleCase(new Intl.DateTimeFormat(locale, {weekday: 'long', timeZone: 'UTC'})
-    .format(new Date(Date.UTC(2000, 0, 3 + index))));
   const peak = values => values.indexOf(Math.max(...values));
-  const peakHour = peak(s.hours);
-  const hour = `${String(peakHour).padStart(2, '0')}:00`;
+  const hoursTied = s.hours.filter(value => value === Math.max(...s.hours)).length;
+  const hour = `${String(peak(s.hours)).padStart(2, '0')}:00`;
   const night = s.hours.slice(0, 5).reduce((sum, count) => sum + count, 0);
+  const month = titleCase(new Intl.DateTimeFormat(locale, {month: 'long', timeZone: 'UTC'})
+    .format(new Date(Date.UTC(2000, peak(s.months), 1))));
+  const peakMonth = Math.max(...s.months);
+  const monthsTied = s.months.filter(value => value === peakMonth).length;
   const themeRanks = top(s.themes).slice(0, 3);
-  const [mainTheme, themeCount] = themeRanks[0] || [];
-  const [habit, habitCount] = top(s.habits)[0] || [];
+  const [mainTheme, themeCount = 0] = themeRanks[0] || [];
+  const [habit, habitCount = 0] = top(s.habits)[0] || [];
+  const [question, questionDetail] = moments[s.oddQuestion] || [
+    t('Under wraps', 'En misterio'), t('No unusual question stood out in the available logs.', 'No destacó una pregunta rara en los registros disponibles.'),
+  ];
+  const [persona, personaJoke] = themeCount >= 3 ? personas[mainTheme] : [
+    t('In the making', 'En construcción'), t('Your next project might give it a name.', 'Tu siguiente proyecto podría darle nombre.'),
+  ];
+  const split = top(s.agents);
+  const sources = split.map(([key]) => labels[key]);
+  const sourceCount = split[0][1];
+  const ratio = sourceCount / s.total;
+  const leaders = split.filter(([, count]) => count === sourceCount).map(([key]) => labels[key]);
+  const few = s.total < 5;
+  const pending = t('Too early', 'Aún es pronto');
+
   add('cover', t('YEAR IN REVIEW', 'RESUMEN ANUAL'), t('My year with AI', 'Mi año con la IA'), String(s.year),
-    sources.join(' + '), t('The receipts are in.', 'Aquí están los recibos.'), 'orbit');
+    sources.join(' + '), t('The receipts are in.', 'Aquí están los recibos.'));
   add('volume', t('THE NUMBERS', 'LOS NÚMEROS'), t('One more message', 'Un mensaje más'), n(s.total),
     t(`text messages across ${n(s.sessions)} sessions`, `mensajes de texto en ${n(s.sessions)} sesiones`),
-    t(`Your busiest day alone had ${n(s.busiestDay)}.`, `Solo en tu día más intenso mandaste ${n(s.busiestDay)}.`), 'stack');
-  if (s.total >= 5) {
-    add('hours', t('PEAK HOUR', 'HORA PICO'), t('Clocked in', 'Hora de fichar'), hour,
-      t(`${n(s.hours[peakHour])} messages during your busiest hour`, `${n(s.hours[peakHour])} mensajes en tu hora más activa`),
-      night ? t(`${n(night)} arrived between midnight and 05:00.`, `${n(night)} llegaron entre medianoche y las 05:00.`)
-        : t(`${weekday(peak(s.weekdays))} was your most active weekday.`, `${weekday(peak(s.weekdays))} fue tu día más activo de la semana.`),
-      'bars', {values: s.hours});
-    add('season', t('PEAK MONTH', 'MES MÁS ACTIVO'), t('It was a whole era', 'Tu era más intensa'), month(peak(s.months)),
-      t(`${n(Math.max(...s.months))} messages in your busiest month`, `${n(Math.max(...s.months))} mensajes en tu mes más activo`),
-      t(`${n(s.activeDays)} active days. Your best streak was ${n(s.streak)}.`, `${n(s.activeDays)} días de uso. Tu mejor racha fue de ${n(s.streak)}.`),
-      'bars', {values: s.months});
-  }
-  if (themeCount) {
-    const runners = themeRanks.slice(1).map(([key, count]) => `${themeLabels[key]} · ${n(count)}`);
-    add('themes', t('YOUR TOP TOPICS', 'TUS TEMAS MÁS COMUNES'), t('On heavy rotation', 'Tu tema en repeat'),
-      themeLabels[mainTheme], t(`${n(themeCount)} messages matched this topic`, `${n(themeCount)} mensajes coincidieron con este tema`),
-      runners.length ? runners.join('  /  ') : t('The only recurring theme detected.', 'Fue el tema que detectamos en tus mensajes.'),
-      'ranking', {values: themeRanks.map(([, count]) => count)});
-  }
-  if (s.pitchMessages) {
-    add('pitches', t('THE PITCH ROOM', 'LA SALA DE PITCHES'), t('Hear me out…', 'Tengo una idea…'), n(s.pitchMessages),
-      t(`pitch-like messages across ${n(s.pitchSessions)} sessions`, `mensajes con señales de pitch en ${n(s.pitchSessions)} sesiones`),
-      t('Some of those ideas definitely had a deck.', 'Seguro alguna de esas ideas ya tenía deck.'), 'stack');
-  }
-  if (s.oddQuestion) {
-    const moments = {
-      hypothetical: [t('What if…?', '¿Y si…?'), t('The hypothetical that opened a new tab.', 'La hipótesis que abrió otra pestaña.')],
-      confession: [t('Confession', 'Confesión'), t('It started with a disclaimer.', 'Empezó con un «igual suena raro».')],
-      unexpected: [t('Plot twist', 'Giro de trama'), t('A question with an unexpected subject.', 'Una pregunta que se salió del guion.')],
-    };
-    const [label, detail] = moments[s.oddQuestion];
-    add('odd', t('THE WILDCARD', 'LA PREGUNTA MÁS RANDOM'), t('Wait, what?', 'A ver, ¿qué?'), label, detail,
-      t('Selected by words associated with unusual questions.', 'Elegida por señales de curiosidad o humor.'), 'orbit');
-  }
-  if (habitCount >= 2) {
-    const jokes = {
-      retry: t('The first draft was a warm-up.', 'El primer intento era de calentamiento.'),
-      quick: t('“Quick” is between you and your browser tabs.', 'Lo de «rápida» queda entre tú y tus pestañas.'),
-      thanks: t('Keeping it classy in case the robots remember.', 'Buena educación, por si los robots se acuerdan.'),
-      please: t('Polite. Persistent. Probably still waiting on the build.', 'Amable. Insistente. Seguramente esperando el build.'),
-    };
-    add('habit', t('ON REPEAT', 'EN BUCLE'), habitLabels[habit], `×${n(habitCount)}`,
-      t('messages matching this phrase or a variant', 'mensajes con esa frase o alguna variante'), jokes[habit], 'loop');
-  }
-  if (themeCount >= 3) {
-    const personas = {
-      debug: [t('Bug detective', 'Detective de bugs'), t('The plot twist was in the logs.', 'El giro de trama estaba en los logs.')],
-      design: [t('Pixel lawyer', 'Abogado del píxel'), t('Yes, the spacing was evidence.', 'Sí, el espaciado era evidencia.')],
-      research: [t('Tab collector', 'Coleccionista de pestañas'), t('One source is a starting point.', 'Una fuente es apenas el principio.')],
-      shipping: [t('Release captain', 'Capitán del deploy'), t('Your favorite tense is “shipped”.', 'Tu verbo favorito es «publicar».')],
-      business: [t('Serial pitcher', 'Pitcher en serie'), t('Step one: open another deck.', 'Paso uno: abrir otro deck.')],
-      automating: [t('Workflow hacker', 'Fan de automatizar'), t('Doing it twice was one time too many.', 'Hacerlo dos veces ya era demasiado.')],
-      writing: [t('Draft whisperer', 'Editor incansable'), t('It just needed one more pass.', 'Solo faltaba una última pasada.')],
-      building: [t('Prototype machine', 'Fábrica de prototipos'), t('It started as a tiny project.', 'Empezó como un proyectito.')],
-    };
-    const [persona, joke] = personas[mainTheme];
-    add('persona', t('YOUR AI ALTER EGO', 'TU ALTER EGO CON IA'), persona, themeLabels[mainTheme],
-      t(`${n(themeCount)} messages matched this theme`, `${n(themeCount)} mensajes coincidieron con este tema`),
-      joke, 'burst');
-  }
-  if (sources.length > 1) {
-    const split = top(s.agents);
-    const sourceCount = split[0][1];
-    const percentage = Math.round(sourceCount / s.total * 100);
-    const leaders = split.filter(([, count]) => count === sourceCount).map(([key]) => labels[key]);
-    const tied = leaders.length > 1;
-    add('split', t('THE LINEUP', 'EL EQUIPO'), tied ? t('Double feature', 'Función doble') : t('Most played', 'Tu más usado'),
-      tied && split.length === 2 ? '50 / 50' : `${percentage}%`,
-      tied ? t(`${n(sourceCount)} messages each with ${leaders.join(' + ')}`, `${n(sourceCount)} mensajes por agente entre ${leaders.join(' + ')}`)
-        : t(`of your messages went to ${sources[0]}`, `de tus mensajes fueron para ${sources[0]}`),
-      split.map(([key, value]) => `${labels[key]}  ${n(value)}`).join('  /  '), 'split', {ratio: sourceCount / s.total});
-  }
+    t(`Your busiest day alone had ${n(s.busiestDay)}.`, `Solo en tu día más intenso mandaste ${n(s.busiestDay)}.`));
+  add('hours', t('PEAK HOUR', 'HORA PICO'), t('Clocked in', 'Hora de fichar'), few ? pending : hoursTied > 1 ? t('A tie', 'Empate') : hour,
+    few ? t('Five messages unlock your hourly pattern.', 'Con cinco mensajes aparece tu patrón por hora.') :
+      hoursTied > 1 ? t(`${hoursTied} hours tied for the most messages`, `${hoursTied} franjas empataron en mensajes`) :
+        t(`${n(s.hours[peak(s.hours)])} messages between ${hour} and the next hour`, `${n(s.hours[peak(s.hours)])} mensajes a partir de las ${hour}`),
+    t(`${n(night)} messages from midnight to 05:00.`, `${n(night)} mensajes entre medianoche y las 05:00.`),
+    {values: s.hours});
+  add('season', t('PEAK MONTH', 'MES MÁS ACTIVO'), t('It was a whole era', 'Tu era más intensa'),
+    few ? pending : monthsTied > 1 ? t('A tie', 'Empate') : month,
+    few ? t('Five messages unlock your monthly pattern.', 'Con cinco mensajes aparece tu patrón por mes.') :
+      monthsTied > 1 ? t(`${monthsTied} months tied at ${n(peakMonth)} messages`, `${monthsTied} meses empataron con ${n(peakMonth)} mensajes`) :
+        t(`${n(peakMonth)} messages in your busiest month`, `${n(peakMonth)} mensajes en tu mes más activo`),
+    t(`${n(s.activeDays)} active days. Longest streak: ${n(s.streak)}.`, `${n(s.activeDays)} días de uso. Racha más larga de ${n(s.streak)}.`),
+    {values: s.months});
+  add('themes', t('TOP TOPICS', 'TUS TEMAS MÁS COMUNES'), t('On heavy rotation', 'Tu tema en repeat'),
+    themeCount ? themeLabels[mainTheme] : t('Still open', 'Por descubrir'),
+    themeCount ? t(`${n(themeCount)} messages matched your top topic`, `${n(themeCount)} mensajes sobre tu tema principal`) :
+      t('The available messages did not match a tracked topic.', 'Los mensajes disponibles no coincidieron con los temas que medimos.'),
+    t('A message can match more than one topic.', 'Un mensaje puede coincidir con varios temas.'),
+    {ranks: themeRanks.map(([key, count]) => [themeLabels[key], count])});
+  add('pitches', t('THE PITCH ROOM', 'LA SALA DE PITCHES'), t('Hear me out…', 'Tengo una idea…'), n(s.pitchMessages),
+    t(`pitch-like messages in ${n(s.pitchSessions)} sessions`, `mensajes con señales de pitch en ${n(s.pitchSessions)} sesiones`),
+    s.pitchMessages ? t('Some of those ideas already had a deck.', 'Seguro alguna de esas ideas ya tenía deck.') :
+      t('The pitch room was quiet in the available logs.', 'La sala de pitches estuvo tranquila en los registros disponibles.'));
+  add('odd', t('THE WILDCARD', 'LA PREGUNTA MÁS RANDOM'), t('Wait, what?', 'A ver, ¿qué?'), question, questionDetail,
+    t('Picked by curiosity and humor cues.', 'Detectada por señales de curiosidad o humor.'));
+  add('habit', t('YOUR CATCHPHRASE', 'TU COLETILLA'), t('On repeat', 'En bucle'),
+    habitCount >= 2 ? habitLabels[habit] : t('Mixing it up', 'Sin estribillo'),
+    habitCount >= 2 ? t(`×${n(habitCount)} messages with this phrase or a variant`, `×${n(habitCount)} mensajes con esta frase o una variante`) :
+      t('None of the tracked phrases showed up twice.', 'Ninguna de las frases que medimos apareció dos veces.'),
+    habitCount >= 2 ? habitJokes[habit] : t('The script is still improvising.', 'El guion sigue improvisando.'));
+  add('persona', t('YOUR BUILDING STYLE', 'TU FORMA DE TRABAJAR'), t('Your AI alter ego', 'Tu alter ego'), persona,
+    themeCount >= 3 ? t(`${n(themeCount)} messages hinted at ${themeLabels[mainTheme].toLowerCase()}`,
+      `${n(themeCount)} mensajes dieron pistas de ${themeLabels[mainTheme].toLowerCase()}`) :
+      t('A few more similar messages will reveal your alter ego.', 'Unos mensajes más sobre el mismo tema revelarán tu alter ego.'),
+    personaJoke);
+  add('split', t('AGENT LINEUP', 'EL EQUIPO'), t('Your AI lineup', 'Tu equipo de IA'),
+    leaders.length > 1 ? t('A tie', 'Empate') : sources[0],
+    leaders.length > 1 ? t(`${n(sourceCount)} messages each with ${leaders.join(' + ')}`, `${n(sourceCount)} mensajes por agente entre ${leaders.join(' + ')}`) :
+      t(`${n(Math.round(ratio * 100))}% of your recognized messages`, `${n(Math.round(ratio * 100))}% de tus mensajes reconocidos`),
+    split.map(([key, value]) => `${labels[key]} ${n(value)}`).join('  /  '), {ratio});
   return cards;
 }
 
@@ -127,15 +146,6 @@ let busy = false;
 let shareFile;
 let shareIndex;
 const supportsShare = typeof navigator.share === 'function' && typeof navigator.canShare === 'function';
-const palettes = [
-  ['#eff957', '#19170f', '#c9d231'], ['#202b23', '#fbf3de', '#accd8e'],
-  ['#302657', '#fff2e4', '#ff9db1'], ['#ff9767', '#311b1c', '#d56746'],
-  ['#202029', '#fff5d7', '#fd769c'], ['#c9b4ff', '#21183f', '#a98afb'],
-  ['#252818', '#faf2de', '#eff957'], ['#afd0ff', '#161b3a', '#699be3'],
-  ['#582325', '#ffedc5', '#f19a62'], ['#f7b7cb', '#442047', '#db80a1'],
-];
-const cardOrder = ['cover', 'volume', 'hours', 'season', 'habit', 'persona', 'split', 'themes', 'pitches', 'odd'];
-
 function line(ctx, text, x, y, width, size, weight = 800, family = 'system-ui') {
   ctx.font = `${weight} ${size}px ${family}`;
   ctx.fillText(text, x, y, width);
@@ -155,15 +165,15 @@ function wrap(ctx, text, x, y, width, size, weight, lineHeight, family = 'system
   if (row) ctx.fillText(row, x, y, width);
 }
 
-function drawArt(ctx, card, center, height, ink, accent) {
+function drawArt(ctx, card, art, center, height, ink, accent) {
   ctx.save();
   ctx.translate(540, center);
   ctx.scale(height / 600, height / 600);
   ctx.strokeStyle = accent;
   ctx.fillStyle = accent;
   ctx.lineWidth = 8;
-  if (card.art === 'orbit' || card.art === 'loop') {
-    const orbit = card.art === 'orbit';
+  if (art === 'orbit' || art === 'loop') {
+    const orbit = art === 'orbit';
     for (let i = 0; i < 7; i++) {
       ctx.beginPath();
       ctx.ellipse(0, 0, 365, 137 + i * 10, i * Math.PI / 7, 0, Math.PI * 2);
@@ -180,7 +190,7 @@ function drawArt(ctx, card, center, height, ink, accent) {
       ctx.rotate(-.35);
       line(ctx, '↻', -118, 90, 236, 230);
     }
-  } else if (card.art === 'bars') {
+  } else if (art === 'bars') {
     const max = Math.max(...card.values);
     const width = 1070 / card.values.length;
     card.values.forEach((value, i) => {
@@ -189,17 +199,27 @@ function drawArt(ctx, card, center, height, ink, accent) {
       ctx.fillRect(-535 + i * width + 3, 235 - bar, width - 6, Math.max(6, bar));
     });
     ctx.fillRect(-532, 255, 1064, 3);
-  } else if (card.art === 'ranking') {
-    card.values.forEach((value, i) => {
+  } else if (art === 'ranking') {
+    const ranks = card.ranks || (card.values || []).map((count, index) => [String(index + 1), count]);
+    if (!ranks.length) {
+      for (let i = 0; i < 3; i++) ctx.strokeRect(-500, (i - 1) * 140, 1000, 54);
+    }
+    ranks.forEach(([label, count], i) => {
+      const y = 140 * (i - (ranks.length - 1) / 2);
+      ctx.fillStyle = ink;
+      line(ctx, label, -500, y - 17, 800, 48, 760);
+      ctx.textAlign = 'right';
+      line(ctx, n(count), 500, y - 17, 170, 48, 850);
+      ctx.textAlign = 'left';
       ctx.fillStyle = i === 0 ? ink : accent;
-      ctx.fillRect(-499, 125 * (i - (card.values.length - 1) / 2) - 36, value / card.values[0] * 998, 72);
+      ctx.fillRect(-500, y, count / ranks[0][1] * 1000, 28);
     });
-  } else if (card.art === 'split') {
+  } else if (art === 'split') {
     ctx.lineWidth = 80;
     ctx.beginPath(); ctx.arc(0, 0, 220, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = ink;
     ctx.beginPath(); ctx.arc(0, 0, 220, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * card.ratio); ctx.stroke();
-  } else if (card.art === 'stack') {
+  } else if (art === 'stack') {
     for (let i = 0; i < 6; i++) {
       ctx.save();
       ctx.translate(i * 41 - 102, i * 33 - 82);
@@ -218,28 +238,29 @@ function drawArt(ctx, card, center, height, ink, accent) {
   ctx.restore();
 }
 
-function render(target, card, index, height = 1920) {
+function render(target, card, height = 1920) {
   target.width = 1080;
   target.height = height;
   const ctx = target.getContext('2d');
-  const [background, ink, accent] = palettes[cardOrder.indexOf(card.id)];
+  const slot = cardOrder.indexOf(card.id);
+  const [, art, background, ink, accent] = cardStyles[slot];
   const story = height === 1920;
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, 1080, height);
   ctx.fillStyle = ink;
   ctx.strokeStyle = ink;
   ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(80, 155); ctx.lineTo(1000, 155); ctx.stroke();
-  line(ctx, '✳ AI WRAPPED', 80, 132, 575, 37, 900, 'monospace');
+  ctx.beginPath(); ctx.moveTo(80, story ? 270 : 155); ctx.lineTo(1000, story ? 270 : 155); ctx.stroke();
+  line(ctx, '✳ AI WRAPPED', 80, story ? 247 : 132, 575, 37, 900, 'monospace');
   ctx.textAlign = 'right';
-  line(ctx, `${state.year || state.stats.year}  /  ${String(index + 1).padStart(2, '0')}`, 1000, 132, 350, 35, 800, 'monospace');
+  line(ctx, `${state.year || state.stats.year}  /  ${String(slot + 1).padStart(2, '0')}`, 1000, story ? 247 : 132, 350, 35, 800, 'monospace');
   ctx.textAlign = 'left';
-  line(ctx, card.tag, 80, story ? 245 : 232, 920, 43, 730, 'monospace');
-  line(ctx, card.title, 80, story ? 380 : 320, 920, story ? 104 : 88);
-  drawArt(ctx, card, story ? 750 : 560, story ? 500 : 345, ink, accent);
-  line(ctx, card.metric, 73, story ? 1370 : 955, 934, /^[×0-9]/.test(card.metric) ? (story ? 254 : 187) : 143, 900);
-  wrap(ctx, card.detail, 80, story ? 1492 : 1048, 920, 49, 690, 60);
-  const footer = story ? 1690 : 1180;
+  line(ctx, card.tag, 80, story ? 344 : 232, 920, 43, 730, 'monospace');
+  line(ctx, card.title, 80, story ? 455 : 320, 920, story ? 104 : 88);
+  drawArt(ctx, card, art, story ? 835 : 560, story ? 465 : 345, ink, accent);
+  line(ctx, card.metric, 73, story ? 1313 : 955, 934, /^[×0-9]/.test(card.metric) ? (story ? 254 : 187) : 143, 900);
+  wrap(ctx, card.detail, 80, story ? 1430 : 1048, 920, 49, 690, 60);
+  const footer = story ? 1580 : 1180;
   ctx.beginPath(); ctx.moveTo(80, footer); ctx.lineTo(1000, footer); ctx.stroke();
   wrap(ctx, card.joke, 80, footer + 58, 920, 40, 570, 47);
   if (state.demo) {
@@ -253,7 +274,7 @@ function selectedCards() {
 
 function update() {
   const card = cards[current];
-  render(canvas, card, current);
+  render(canvas, card);
   canvas.setAttribute('aria-label', `${card.title}. ${card.metric}. ${card.detail}. ${card.joke}`);
   byId('position').textContent = `${card.title} · ${current + 1}/${cards.length}`;
   byId('back').disabled = current === 0;
@@ -319,9 +340,9 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-function makeCanvas(card, index, height) {
+function makeCanvas(card, height) {
   const output = document.createElement('canvas');
-  render(output, card, index, height);
+  render(output, card, height);
   return output;
 }
 
@@ -357,7 +378,7 @@ async function storyPack(selection) {
   const encoder = new TextEncoder();
   let offset = 0, directorySize = 0;
   for (const [index, card] of selection.entries()) {
-    const image = makeCanvas(card, index, 1920);
+    const image = makeCanvas(card, 1920);
     const bytes = new Uint8Array(await (await png(image)).arrayBuffer());
     const name = encoder.encode(`${String(index + 1).padStart(2, '0')}-ai-wrapped-${card.id}.png`);
     const crc = crc32(bytes);
@@ -398,7 +419,7 @@ function pdfBlob(selection) {
   object(2, `<< /Type /Pages /Count ${selection.length} /Kids [${kids}] >>`);
   for (const [i, card] of selection.entries()) {
     const page = 3 + i * 3;
-    const image = makeCanvas(card, i, 1350);
+    const image = makeCanvas(card, 1350);
     const jpeg = dataUrlBytes(image.toDataURL('image/jpeg', .93));
     const instructions = encoder.encode('q\n540 0 0 675 0 0 cm\n/Photo Do\nQ\n');
     object(page, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 540 675] /Contents ${page + 1} 0 R /Resources << /XObject << /Photo ${page + 2} 0 R >> >> >>`);
@@ -539,7 +560,7 @@ byId('include').addEventListener('change', event => {
 for (const [id, size] of [['story-png', 1920], ['feed-png', 1350]]) {
   byId(id).addEventListener('click', () => runExport(async () => {
     const card = cards[current];
-    const image = makeCanvas(card, current, size);
+    const image = makeCanvas(card, size);
     download(await png(image), `ai-wrapped-${card.id}-${size}.png`);
   }));
 }

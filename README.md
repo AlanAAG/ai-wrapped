@@ -29,6 +29,10 @@ Already have this repository on your machine? Run `bash install.sh both` from it
 - **ChatGPT.** [Copy the quick prompt](skills/ai-wrapped/assets/chatgpt-prompt.txt) into a regular chat. It makes a qualitative recap using the context available there and gives you a Story to screenshot. [How ChatGPT memory works](https://help.openai.com/en/articles/8590148-memory-in-chatgpt)
 - **Demo.** Open [the demo HTML](docs/index.html) in your browser to see a fictional recap and try the downloads.
 
+## The same ten cards every time
+
+Cover, activity, peak hour, peak month, top topics, pitches, unexpected question, catchphrase, alter ego, and agent lineup. Every card keeps its spot, colors, and title. If a pattern is missing, its card says so. Selected downloads keep the original card numbers.
+
 ## Share your recap
 
 - **Instagram.** Pick a card and tap **Share Story** below it. On supported browsers this opens the system share menu. The download button gives you the 9:16 PNG for Instagram Stories. For several cards at once, use **Selected Stories ZIP**.

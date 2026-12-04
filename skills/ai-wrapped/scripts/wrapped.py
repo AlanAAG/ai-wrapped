@@ -37,7 +37,11 @@ HABITS = {key: re.compile(rule, re.I) for key, rule in HABITS.items()}
 PITCH = re.compile(
     r"\b(?:business ideas?|startup ideas?|ideas? de (?:negocio|startup)|my startup|mi startup|"
     r"se me ocurri[oó]|tengo una idea|i have an idea|what if we (?:built|launched|sold)|"
-    r"y si (?:lanzamos|vendemos|monetizamos)|quiero (?:lanzar|montar|empezar) un negocio)\b", re.I,
+    r"y si (?:lanzamos|vendemos|monetizamos)|"
+    r"(?:quiero|me gustar[ií]a|estoy pensando en) (?:hacer|crear|construir|lanzar|montar|empezar|desarrollar) "
+    r"(?:un|una|mi|otro|otra) (?:app|aplicaci[oó]n|negocio|startup|producto|servicio|marca|plataforma|skill|herramienta)|"
+    r"(?:i want to|i['’]d like to|i['’]m thinking (?:of|about)) (?:build|create|start|launch|make|building|creating|starting|launching) "
+    r"(?:an?|a new|my own) (?:app|business|startup|product|service|brand|platform|skill|tool))\b", re.I,
 )
 QUESTIONS = re.compile(r"(?:^|(?<=[.!?\n]))\s*([^.!?\n]{6,240}\?)")
 ODD_SIGNALS = {

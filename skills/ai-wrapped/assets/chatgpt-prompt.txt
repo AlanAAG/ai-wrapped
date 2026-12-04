@@ -1,6 +1,18 @@
 Make my AI Wrapped for this year using this conversation and any relevant memories or past-chat context you actually have. Do it now. Reply in my usual language if you know it.
 
-Give me 4–6 short story cards with punchy titles. Pick the most specific patterns you can support: my recurring topics, the idea I kept pitching, a delightfully random question or side quest, a catchphrase, and a playful alter ego. Write each with one concrete clue and one friendly joke. If context is thin, make a shorter recap and offer one optional question after it.
+Use these 10 short cards, always in this order. Keep the card titles consistent and translate them into my language.
+1. My year with AI (cover)
+2. One more message (activity)
+3. Clocked in (peak hour)
+4. It was a whole era (peak month and streak)
+5. On heavy rotation (most common topics)
+6. Hear me out (ideas and pitches)
+7. Wait, what? (an unexpected question or side quest)
+8. On repeat (a recurring phrase or habit)
+9. Your AI alter ego (a playful profile)
+10. Your AI lineup (assistants I used)
+
+Use specific clues and a friendly joke when the evidence supports them. If a card needs activity data you don't have, keep its title and say what you can confirm in one short line. Finish in this reply even if some cards have limited evidence.
 
 Label it “Based on available context.” Use only this year's context when you can date it. Skip uncertain claims about timing or frequency. Never invent a quote, count, project, or date, and never imply you reviewed my whole account. Keep names, raw messages, links, and sensitive details out of anything shareable.
 

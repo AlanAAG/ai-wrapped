@@ -80,13 +80,15 @@ class WrappedTests(unittest.TestCase):
             write_log(root / 'claude.jsonl',
                       claude('a', 'Tengo una idea para un negocio de automatización.'),
                       claude('b', 'I have an idea for a startup.'),
-                      claude('c', '¿Cómo arreglo un bug?'),
+                      claude('c', '¿Cómo arreglo un bug en la app?'),
+                      claude('e', 'Quiero hacer una app que lleve la cuenta.'),
+                      claude('f', 'I want to build a platform for volunteers.'),
                       claude('d', question))
             public, _ = collect({'claude': [root]}, 2026, timezone.utc)
             private = []
             same_public, _ = collect({'claude': [root]}, 2026, timezone.utc, private)
         self.assertEqual(public, same_public)
-        self.assertEqual(public['pitchMessages'], 2)
+        self.assertEqual(public['pitchMessages'], 4)
         self.assertEqual(public['pitchSessions'], 1)
         self.assertEqual(public['oddQuestion'], 'unexpected')
         self.assertEqual(public['themes']['business'], 2)
