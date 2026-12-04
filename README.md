@@ -1,6 +1,6 @@
 # AI Wrapped
 
-Tu año con Codex y Claude Code, contado en tarjetas. Descubre a qué hora apareces más, cuándo fue tu mejor racha, cuántas veces pediste otro intento y cuál fue tu alter ego. Las métricas salen de tus registros locales y los chistes vienen incluidos.
+Tu año con Codex y Claude Code, contado en tarjetas. Descubre a qué hora apareces más, cuál fue tu tema más usual, cuántos pitches hiciste y qué pregunta se salió del guion. Las métricas salen de tus registros locales y los chistes vienen incluidos.
 
 Abre [`docs/index.html`](docs/index.html) en tu navegador para probar la demo con datos ficticios.
 
@@ -35,15 +35,33 @@ Abre una sesión nueva del agente y ejecuta `$ai-wrapped` en Codex o `/ai-wrappe
 | `--demo` | Usa datos ficticios y omite la lectura de registros. |
 | `--codex-dir RUTA` o `--claude-dir RUTA` | Usa otra carpeta de sesiones. |
 
+## Qué incluye tu Wrapped
+
+- **Tus números.** Mensajes de texto, sesiones, día más intenso y reparto entre agentes.
+- **Tu horario.** Hora pico, mensajes de madrugada, mes más activo, días de uso y mejor racha.
+- **Tu tema en repeat.** Los tres temas más frecuentes entre depuración, diseño, investigación, publicación, construcción, negocios, automatización y escritura. Es una aproximación a tu «favorito» según lo que hablaste.
+- **La sala de pitches.** Mensajes con señales como «tengo una idea» o «idea de negocio» y sesiones donde aparecieron. Una idea retomada puede generar varios mensajes.
+- **La pregunta más random.** Elige una pregunta con señales de hipótesis, humor o un tema inesperado. En las tarjetas solo aparece el tipo de pregunta.
+- **En bucle y alter ego.** Tu coletilla más repetida entre las detectadas y un personaje basado en tu tema principal.
+
+Las tarjetas que necesitan señales específicas aparecen cuando el historial ofrece datos suficientes. Si quieres ver la pregunta exacta en privado, genera tu recap con esta opción:
+
+```bash
+private_dir=$(mktemp -d)
+python3 skills/ai-wrapped/scripts/wrapped.py --lang es --private-moments "$private_dir/pregunta-privada.txt"
+```
+
+El comando indica la ruta del archivo cuando encuentra una candidata. Ese texto puede ser sensible y se guarda aparte del visor y de todas las descargas.
+
 ## Comparte lo que tú elijas
 
-- **Instagram.** Descarga la tarjeta actual como PNG 1080 × 1920 para Stories o 1080 × 1350 para el feed. Puedes descargar varias para un carrusel.
+- **Instagram Stories.** Abre la tarjeta y toca **Compartir imagen de Story** si aparece. También puedes usar **Descargar Story PNG**, guardar el archivo en la galería y abrir Instagram → **+** → **Historia** → **Galería**. Si lo generaste en Mac, pásalo al iPhone por AirDrop. Para pasar varias de una vez, usa **Stories seleccionadas ZIP** y descomprime el archivo. El PNG de Stories es de 1080 × 1920. Usa **Feed PNG** para un post 1080 × 1350.
 - **LinkedIn.** Usa **PDF de LinkedIn** para descargar las tarjetas seleccionadas en un solo documento. En LinkedIn, crea un post y adjunta el PDF como documento. **Ver texto para el post** prepara un borrador a partir de tu selección. [Ayuda de LinkedIn](https://www.linkedin.com/help/linkedin/answer/a523060/)
 - **Link público.** Revisa las tarjetas que quieras compartir y descarga **Página web HTML**. Sube ese `index.html` a tu propio sitio o a una carpeta `docs/` en tu repo, y selecciona esa rama y carpeta como origen de GitHub Pages. El export guarda solo las tarjetas seleccionadas. [Configurar GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ## Privacidad y cobertura
 
-El generador lee logs JSONL locales de Codex (`sessions` y `archived_sessions`) y Claude Code (`projects`). Procesa el texto en memoria y escribe únicamente datos agregados y etiquetas predefinidas. Los archivos generados no incluyen citas de prompts, respuestas, nombres de proyectos, rutas de los logs, identificadores ni fechas exactas de actividad. El visor y sus descargas funcionan sin servidor, telemetría, llamadas a modelos ni recursos externos. El HTML local conserva los agregados para generar las tarjetas. Para compartir, usa el HTML exportado desde el visor y revisa su contenido antes de publicarlo.
+El generador lee logs JSONL locales de Codex (`sessions` y `archived_sessions`) y Claude Code (`projects`). Procesa el texto en memoria y escribe únicamente datos agregados y etiquetas predefinidas. El visor y sus exportaciones no incluyen citas de prompts, respuestas, nombres de proyectos, rutas de los logs, identificadores ni fechas exactas de actividad. El visor y sus descargas funcionan sin servidor, telemetría, llamadas a modelos ni recursos externos. El HTML local conserva los agregados para generar las tarjetas. Para compartir, usa el HTML exportado desde el visor y revisa su contenido antes de publicarlo.
 
 Los recuentos se limitan a mensajes de texto que el lector reconoce en los logs disponibles. La cobertura depende del dispositivo, la retención y el formato de tus registros. Se excluyen chats web, Cowork, Cursor y otros agentes. Los mensajes solo con imágenes no se cuentan. Las categorías y frases se detectan por palabras clave en español e inglés, así que sirven como pistas. El alter ego es un chiste.
 

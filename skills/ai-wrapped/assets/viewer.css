@@ -53,6 +53,7 @@ fieldset { border: 0; border-top: 1px solid var(--line); padding: 15px 0 0; marg
 legend { padding: 0 9px 0 0; font-weight: 800; }
 .toggle { display: flex; gap: 9px; align-items: center; font-size: 14px; min-height: 34px; margin-bottom: 8px; }
 .toggle input { accent-color: var(--accent); width: 17px; height: 17px; margin: 0; flex: none; }
+.share-story { width: 100%; border-color: var(--accent); margin-bottom: 7px; }
 .actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; }
 .actions button { text-align: left; font-size: 13px; }
 #story-png { color: var(--bg); background: var(--accent); border-color: var(--accent); }

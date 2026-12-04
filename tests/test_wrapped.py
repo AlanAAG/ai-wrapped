@@ -72,6 +72,26 @@ class WrappedTests(unittest.TestCase):
         self.assertEqual(stats['total'], 1)
         self.assertEqual(stats['habits'], {'thanks': 1})
 
+    def test_detects_pitches_and_keeps_optional_question_separate(self):
+        question = '¿Y si un mapache administra el proyecto PRIVADO_123?'
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_log(root / 'claude.jsonl',
+                      claude('a', 'Tengo una idea para un negocio de automatización.'),
+                      claude('b', 'I have an idea for a startup.'),
+                      claude('c', '¿Cómo arreglo un bug?'),
+                      claude('d', question))
+            public, _ = collect({'claude': [root]}, 2026, timezone.utc)
+            private = []
+            same_public, _ = collect({'claude': [root]}, 2026, timezone.utc, private)
+        self.assertEqual(public, same_public)
+        self.assertEqual(public['pitchMessages'], 2)
+        self.assertEqual(public['pitchSessions'], 1)
+        self.assertEqual(public['oddQuestion'], 'unexpected')
+        self.assertEqual(public['themes']['business'], 2)
+        self.assertEqual(private, [question])
+        self.assertNotIn('PRIVADO_123', viewer({'stats': public, 'lang': 'es', 'demo': False}))
+
     def test_demo_distribution_matches_total(self):
         stats = demo(2026)
         for key in ('hours', 'weekdays', 'months'):

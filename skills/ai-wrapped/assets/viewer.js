@@ -11,6 +11,7 @@ const labels = {codex: 'Codex', claude: 'Claude Code'};
 const themeLabels = {
   debug: t('Debugging', 'Depuración'), design: t('Design', 'Diseño'), research: t('Research', 'Investigación'),
   shipping: t('Shipping', 'Publicación'), building: t('Building', 'Construcción'),
+  business: t('Business', 'Negocios'), automating: t('Automation', 'Automatización'), writing: t('Writing', 'Escritura'),
 };
 const habitLabels = {
   retry: t('Try again', 'Otra vez'), quick: t('Quick question', 'Pregunta rápida'),
@@ -35,7 +36,8 @@ function buildCards(s) {
   const peakHour = peak(s.hours);
   const hour = `${String(peakHour).padStart(2, '0')}:00`;
   const night = s.hours.slice(0, 5).reduce((sum, count) => sum + count, 0);
-  const [mainTheme, themeCount] = top(s.themes)[0] || [];
+  const themeRanks = top(s.themes).slice(0, 3);
+  const [mainTheme, themeCount] = themeRanks[0] || [];
   const [habit, habitCount] = top(s.habits)[0] || [];
   add('cover', t('YEAR IN REVIEW', 'RESUMEN ANUAL'), t('My year with AI', 'Mi año con la IA'), String(s.year),
     sources.join(' + '), t('The receipts are in.', 'Aquí están los recibos.'), 'orbit');
@@ -53,6 +55,28 @@ function buildCards(s) {
       t(`${n(s.activeDays)} active days. Your best streak was ${n(s.streak)}.`, `${n(s.activeDays)} días de uso. Tu mejor racha fue de ${n(s.streak)}.`),
       'bars', {values: s.months});
   }
+  if (themeCount) {
+    const runners = themeRanks.slice(1).map(([key, count]) => `${themeLabels[key]} · ${n(count)}`);
+    add('themes', t('YOUR TOP TOPICS', 'TUS TEMAS MÁS COMUNES'), t('On heavy rotation', 'Tu tema en repeat'),
+      themeLabels[mainTheme], t(`${n(themeCount)} messages matched this topic`, `${n(themeCount)} mensajes coincidieron con este tema`),
+      runners.length ? runners.join('  /  ') : t('The only recurring theme detected.', 'Fue el tema que detectamos en tus mensajes.'),
+      'ranking', {values: themeRanks.map(([, count]) => count)});
+  }
+  if (s.pitchMessages) {
+    add('pitches', t('THE PITCH ROOM', 'LA SALA DE PITCHES'), t('Hear me out…', 'Tengo una idea…'), n(s.pitchMessages),
+      t(`pitch-like messages across ${n(s.pitchSessions)} sessions`, `mensajes con señales de pitch en ${n(s.pitchSessions)} sesiones`),
+      t('Some of those ideas definitely had a deck.', 'Seguro alguna de esas ideas ya tenía deck.'), 'stack');
+  }
+  if (s.oddQuestion) {
+    const moments = {
+      hypothetical: [t('What if…?', '¿Y si…?'), t('The hypothetical that opened a new tab.', 'La hipótesis que abrió otra pestaña.')],
+      confession: [t('Confession', 'Confesión'), t('It started with a disclaimer.', 'Empezó con un «igual suena raro».')],
+      unexpected: [t('Plot twist', 'Giro de trama'), t('A question with an unexpected subject.', 'Una pregunta que se salió del guion.')],
+    };
+    const [label, detail] = moments[s.oddQuestion];
+    add('odd', t('THE WILDCARD', 'LA PREGUNTA MÁS RANDOM'), t('Wait, what?', 'A ver, ¿qué?'), label, detail,
+      t('Selected by words associated with unusual questions.', 'Elegida por señales de curiosidad o humor.'), 'orbit');
+  }
   if (habitCount >= 2) {
     const jokes = {
       retry: t('The first draft was a warm-up.', 'El primer intento era de calentamiento.'),
@@ -69,6 +93,9 @@ function buildCards(s) {
       design: [t('Pixel lawyer', 'Abogado del píxel'), t('Yes, the spacing was evidence.', 'Sí, el espaciado era evidencia.')],
       research: [t('Tab collector', 'Coleccionista de pestañas'), t('One source is a starting point.', 'Una fuente es apenas el principio.')],
       shipping: [t('Release captain', 'Capitán del deploy'), t('Your favorite tense is “shipped”.', 'Tu verbo favorito es «publicar».')],
+      business: [t('Serial pitcher', 'Pitcher en serie'), t('Step one: open another deck.', 'Paso uno: abrir otro deck.')],
+      automating: [t('Workflow hacker', 'Fan de automatizar'), t('Doing it twice was one time too many.', 'Hacerlo dos veces ya era demasiado.')],
+      writing: [t('Draft whisperer', 'Editor incansable'), t('It just needed one more pass.', 'Solo faltaba una última pasada.')],
       building: [t('Prototype machine', 'Fábrica de prototipos'), t('It started as a tiny project.', 'Empezó como un proyectito.')],
     };
     const [persona, joke] = personas[mainTheme];
@@ -93,16 +120,20 @@ function buildCards(s) {
 const cards = state.cards || buildCards(state.stats);
 const included = new Set(cards.map(card => card.id));
 const canvas = byId('card');
-const exportButtons = ['story-png', 'feed-png', 'pdf', 'web', 'caption'];
+const exportButtons = ['story-png', 'story-pack', 'feed-png', 'pdf', 'web', 'caption'];
 let current = 0;
 let busy = false;
+let shareFile;
+let shareIndex;
+const supportsShare = typeof navigator.share === 'function' && typeof navigator.canShare === 'function';
 const palettes = [
   ['#eff957', '#19170f', '#c9d231'], ['#202b23', '#fbf3de', '#accd8e'],
   ['#302657', '#fff2e4', '#ff9db1'], ['#ff9767', '#311b1c', '#d56746'],
   ['#202029', '#fff5d7', '#fd769c'], ['#c9b4ff', '#21183f', '#a98afb'],
-  ['#252818', '#faf2de', '#eff957'],
+  ['#252818', '#faf2de', '#eff957'], ['#afd0ff', '#161b3a', '#699be3'],
+  ['#582325', '#ffedc5', '#f19a62'], ['#f7b7cb', '#442047', '#db80a1'],
 ];
-const cardOrder = ['cover', 'volume', 'hours', 'season', 'habit', 'persona', 'split'];
+const cardOrder = ['cover', 'volume', 'hours', 'season', 'habit', 'persona', 'split', 'themes', 'pitches', 'odd'];
 
 function line(ctx, text, x, y, width, size, weight = 800, family = 'system-ui') {
   ctx.font = `${weight} ${size}px ${family}`;
@@ -157,6 +188,11 @@ function drawArt(ctx, card, center, height, ink, accent) {
       ctx.fillRect(-535 + i * width + 3, 235 - bar, width - 6, Math.max(6, bar));
     });
     ctx.fillRect(-532, 255, 1064, 3);
+  } else if (card.art === 'ranking') {
+    card.values.forEach((value, i) => {
+      ctx.fillStyle = i === 0 ? ink : accent;
+      ctx.fillRect(-499, 125 * (i - (card.values.length - 1) / 2) - 36, value / card.values[0] * 998, 72);
+    });
   } else if (card.art === 'split') {
     ctx.lineWidth = 80;
     ctx.beginPath(); ctx.arc(0, 0, 220, 0, Math.PI * 2); ctx.stroke();
@@ -227,9 +263,38 @@ function update() {
     if (index === current) button.setAttribute('aria-current', 'step');
     else button.removeAttribute('aria-current');
   });
+  if (supportsShare && shareIndex !== current) {
+    shareIndex = current;
+    shareFile = undefined;
+    const index = current;
+    png(canvas).then(blob => {
+      if (index !== current) return;
+      const file = new File([blob], `ai-wrapped-${card.id}-story.png`, {type: 'image/png'});
+      if (navigator.canShare({files: [file]})) shareFile = file;
+      updateShare();
+    }).catch(() => {});
+  }
+  updateShare();
   byId('export-title').textContent = t(`Export · ${included.size} selected`, `Exportar · ${included.size} seleccionadas`);
   for (const id of exportButtons) byId(id).disabled = busy || (id.endsWith('png') ? !included.has(card.id) : !included.size);
 }
+
+function updateShare() {
+  const button = byId('share-story');
+  button.hidden = !shareFile;
+  button.disabled = busy || !included.has(cards[current].id);
+}
+
+byId('share-story').addEventListener('click', async () => {
+  if (!shareFile || busy || !included.has(cards[current].id)) return;
+  try {
+    await navigator.share({files: [shareFile]});
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      byId('status').textContent = t('Use Download Story PNG to share manually.', 'Usa Descargar Story PNG para compartir desde la galería.');
+    }
+  }
+});
 
 function go(index) {
   current = Math.max(0, Math.min(cards.length - 1, index));
@@ -258,6 +323,49 @@ function png(canvasToSave) {
     if (blob) resolve(blob);
     else reject(new Error('Canvas export failed'));
   }, 'image/png'));
+}
+
+const crcTable = Uint32Array.from({length: 256}, (_, index) => {
+  let crc = index;
+  for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  return crc;
+});
+
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255];
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function zipRecord(length, words, doubleWords) {
+  const view = new DataView(new ArrayBuffer(length));
+  for (const [offset, value] of words) view.setUint16(offset, value, true);
+  for (const [offset, value] of doubleWords) view.setUint32(offset, value, true);
+  return view.buffer;
+}
+
+async function storyPack(selection) {
+  // PNG is already compressed. Each ZIP entry uses the store method.
+  const files = [], directory = [];
+  const encoder = new TextEncoder();
+  let offset = 0, directorySize = 0;
+  for (const [index, card] of selection.entries()) {
+    const image = makeCanvas(card, index, 1920);
+    const bytes = new Uint8Array(await (await png(image)).arrayBuffer());
+    const name = encoder.encode(`${String(index + 1).padStart(2, '0')}-ai-wrapped-${card.id}.png`);
+    const crc = crc32(bytes);
+    const local = zipRecord(30, [[4, 20], [12, 33], [26, name.length]],
+      [[0, 0x04034b50], [14, crc], [18, bytes.length], [22, bytes.length]]);
+    const central = zipRecord(46, [[4, 20], [6, 20], [14, 33], [28, name.length]],
+      [[0, 0x02014b50], [16, crc], [20, bytes.length], [24, bytes.length], [42, offset]]);
+    files.push(local, name, bytes);
+    directory.push(central, name);
+    offset += local.byteLength + name.byteLength + bytes.byteLength;
+    directorySize += central.byteLength + name.byteLength;
+  }
+  const end = zipRecord(22, [[8, selection.length], [10, selection.length]],
+    [[0, 0x06054b50], [12, directorySize], [16, offset]]);
+  return new Blob([...files, ...directory, end], {type: 'application/zip'});
 }
 
 function pdfBlob(selection) {
@@ -348,7 +456,9 @@ const copy = {
     : t('Browse the cards and choose what goes into your export.', 'Explora las tarjetas y elige cuáles quieres compartir.'),
   source: t('Get the skill on GitHub ↗', 'Consigue la skill en GitHub ↗'),
   'include-label': t('Include this card in exports', 'Incluir esta tarjeta en las descargas'),
-  'story-png': t('Story PNG · 9:16', 'Story PNG · 9:16'),
+  'share-story': t('Share Story image', 'Compartir imagen de Story'),
+  'story-png': t('Download Story PNG', 'Descargar Story PNG'),
+  'story-pack': t('Selected Stories ZIP', 'Stories seleccionadas ZIP'),
   'feed-png': t('Feed PNG · 4:5', 'Feed PNG · 4:5'),
   pdf: t('LinkedIn PDF', 'PDF de LinkedIn'),
   web: t('Web page HTML', 'Página web HTML'),
@@ -404,6 +514,7 @@ for (const [id, size] of [['story-png', 1920], ['feed-png', 1350]]) {
     download(await png(image), `ai-wrapped-${card.id}-${size}.png`);
   }));
 }
+byId('story-pack').addEventListener('click', () => runExport(async () => download(await storyPack(selectedCards()), 'ai-wrapped-stories.zip')));
 byId('pdf').addEventListener('click', () => runExport(() => download(pdfBlob(selectedCards()), 'ai-wrapped-linkedin.pdf')));
 byId('web').addEventListener('click', () => runExport(() => download(webBlob(selectedCards()), 'index.html')));
 byId('caption').addEventListener('click', () => {

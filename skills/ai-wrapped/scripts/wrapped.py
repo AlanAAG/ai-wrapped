@@ -20,6 +20,9 @@ THEMES = {
     'design': r'\b(design\w*|diseñ\w*|css|ui|ux|layout|typography|tipograf\w*)\b',
     'research': r'\b(research\w*|investig\w*|compar\w*|explain\w*|explica\w*|summari[sz]\w*|resum\w*)\b',
     'shipping': r'\b(deploy\w*|ship\w*|release\w*|publish\w*|publica\w*|launch\w*|lanza\w*)\b',
+    'business': r'\b(startups?|business|negocios?|pricing|marketplaces?|mercado|ventas|sales|customers?|clientes?|monetiz\w*|pitch[ea]?\w*|revenue|ingresos)\b',
+    'automating': r'\b(automat\w*|cron|workflow[s]?|scripts?|pipelines?|integraci[oó]n|integration[s]?)\b',
+    'writing': r'\b(escri\w*|redact\w*|rewrite|proofread|copywriting|caption[s]?|blog[s]?|post[s]?|newsletter[s]?)\b',
     'building': r'\b(build\w*|implement\w*|crea\w*|constru\w*|develop\w*|desarroll\w*)\b',
 }
 HABITS = {
@@ -30,6 +33,18 @@ HABITS = {
 }
 THEMES = {key: re.compile(rule, re.I) for key, rule in THEMES.items()}
 HABITS = {key: re.compile(rule, re.I) for key, rule in HABITS.items()}
+PITCH = re.compile(
+    r"\b(?:business ideas?|startup ideas?|ideas? de (?:negocio|startup)|my startup|mi startup|"
+    r"se me ocurri[oó]|tengo una idea|i have an idea|what if we (?:built|launched|sold)|"
+    r"y si (?:lanzamos|vendemos|monetizamos)|quiero (?:lanzar|montar|empezar) un negocio)\b", re.I,
+)
+QUESTIONS = re.compile(r"(?:^|(?<=[.!?\n]))\s*([^.!?\n]{6,240}\?)")
+ODD_SIGNALS = {
+    'hypothetical': re.compile(r"\b(what if|y si|imag[ií]nate si|hypothetically|hipot[eé]ticamente)\b", re.I),
+    'confession': re.compile(r"\b(dumb question|stupid question|this may sound weird|pregunta tonta|pregunta est[uú]pida|suena raro)\b", re.I),
+    'unexpected': re.compile(r"\b(meme[s]?|goose|geese|raccoon[s]?|alien[s]?|zombi[e]?[s]?|dinosaurs?|dinosaurios?|mapache[s]?|ardilla[s]?|ganso[s]?|cursed|maldito)\b", re.I),
+}
+
 WRAPPER = re.compile(
     r'<(system-reminder|environment_context|user-prompt-submit-hook|local-command-stdout|local-command-stderr)\b[^>]*>.*?</\1>',
     re.I | re.S,
@@ -71,14 +86,22 @@ def event_time(value, zone):
         return None
 
 
-def features(text):
-    # Only fixed categories leave this function. Never return source text or excerpts.
+def features(text, keep_quote):
     themes = tuple(key for key, rule in THEMES.items() if rule.search(text))
     habits = tuple(key for key, rule in HABITS.items() if rule.search(text))
-    return themes, habits
+    candidate = None
+    for match in QUESTIONS.finditer(text):
+        question = match[1].strip()
+        hits = [kind for kind, pattern in ODD_SIGNALS.items() if pattern.search(question)]
+        if not hits:
+            continue
+        score = sum({'hypothetical': 1, 'confession': 2, 'unexpected': 3}[kind] for kind in hits)
+        if candidate is None or score > candidate[0]:
+            candidate = (score, hits[-1], question if keep_quote else None)
+    return themes, habits, bool(PITCH.search(text)), candidate
 
 
-def read_session(path, agent, year, zone, diagnostics):
+def read_session(path, agent, year, zone, diagnostics, keep_quote):
     session = None
     primary, fallback = [], []
     mirrored_user_record = False
@@ -128,7 +151,7 @@ def read_session(path, agent, year, zone, diagnostics):
                     continue
                 text = human_text(content, blocks)
                 if text:
-                    target.append((stamp, message_id if isinstance(message_id, str) else None, features(text)))
+                    target.append((stamp, message_id if isinstance(message_id, str) else None, features(text, keep_quote)))
     except OSError:
         diagnostics['unreadable_files'] += 1
     if generated_session:
@@ -153,17 +176,18 @@ def session_files(roots):
                     yield resolved
 
 
-def collect(roots, year, zone):
+def collect(roots, year, zone, private_moment=None):
     diagnostics, counts, hour, weekdays, months = (Counter() for _ in range(5))
     days, themes, habits = Counter(), Counter(), Counter()
-    sessions, seen = set(), set()
+    sessions, seen, pitching_sessions = set(), set(), set()
+    pitches, best_moment = 0, None
     for agent, directories in roots.items():
         for path in session_files(directories):
             diagnostics['files'] += 1
-            session, entries = read_session(path, agent, year, zone, diagnostics)
+            session, entries = read_session(path, agent, year, zone, diagnostics, private_moment is not None)
             session_key = (agent, session or path.name)
             repeated_at = Counter()
-            for stamp, message_id, (labels, phrases) in entries:
+            for stamp, message_id, (labels, phrases, pitch, moment) in entries:
                 # Identical wording can be a new message. Fall back to a per-timestamp ordinal.
                 repeated_at[stamp] += 1
                 key = (agent, message_id) if message_id else (*session_key, stamp, repeated_at[stamp])
@@ -178,16 +202,25 @@ def collect(roots, year, zone):
                 days[stamp.date()] += 1
                 themes.update(labels)
                 habits.update(phrases)
+                if pitch:
+                    pitches += 1
+                    pitching_sessions.add(session_key)
+                if moment and (best_moment is None or moment[0] > best_moment[0]):
+                    best_moment = moment
     previous, streak, best_streak = None, 0, 0
     for day in sorted(days):
         streak = streak + 1 if previous and day - previous == timedelta(days=1) else 1
         best_streak = max(best_streak, streak)
         previous = day
+    if private_moment is not None and best_moment:
+        private_moment.append(best_moment[2])
     return {
         'year': year, 'total': sum(counts.values()), 'agents': dict(counts), 'sessions': len(sessions),
         'activeDays': len(days), 'streak': best_streak, 'busiestDay': max(days.values(), default=0),
         'hours': [hour[i] for i in range(24)], 'weekdays': [weekdays[i] for i in range(7)],
         'months': [months[i] for i in range(1, 13)], 'themes': dict(themes), 'habits': dict(habits),
+        'pitchMessages': pitches, 'pitchSessions': len(pitching_sessions),
+        'oddQuestion': best_moment[1] if best_moment else None,
     }, diagnostics
 
 
@@ -198,7 +231,8 @@ def demo(year):
         'hours': [56,40,28,19,9,5,6,11,18,35,52,105,94,72,82,105,133,97,106,118,136,145,289,81],
         'weekdays': [250,312,294,264,282,234,206],
         'months': [71,83,90,110,114,118,144,168,208,238,343,155],
-        'themes': {'debug': 384, 'building': 290, 'design': 210, 'shipping': 88, 'research': 115},
+        'themes': {'debug': 384, 'building': 290, 'design': 210, 'business': 149, 'shipping': 88, 'research': 115},
+        'pitchMessages': 34, 'pitchSessions': 21, 'oddQuestion': 'unexpected',
         'habits': {'retry': 43, 'quick': 19, 'thanks': 32, 'please': 26},
     }
 
@@ -221,7 +255,12 @@ def main():
     parser.add_argument('--claude-dir', type=Path, help='override the Claude Code project log directory')
     parser.add_argument('--demo', action='store_true', help='use synthetic data without reading logs')
     parser.add_argument('--output', type=Path, help='path to a new HTML file (default: a private temporary folder)')
+    parser.add_argument('--private-moments', type=Path, metavar='NEW_TXT_FILE',
+                        help='optionally write the selected question verbatim to a separate local text file')
     options = parser.parse_args()
+    private_moment = [] if options.private_moments else None
+    if options.demo and options.private_moments:
+        parser.error('--private-moments requires local logs; omit --demo')
     try:
         zone = ZoneInfo(options.timezone) if options.timezone else None
     except (ZoneInfoNotFoundError, ValueError):
@@ -239,7 +278,7 @@ def main():
             'claude': [options.claude_dir.expanduser()] if options.claude_dir else [claude_home / 'projects'],
         }
         roots = {key: defaults[key] for key in AGENTS if options.agent in ('all', key)}
-        stats, diagnostics = collect(roots, year, zone)
+        stats, diagnostics = collect(roots, year, zone, private_moment)
         print(f"Scanned {diagnostics['files']:,} log files. Unreadable files: {diagnostics['unreadable_files']:,}. "
               f"Skipped malformed rows: {diagnostics['unreadable_rows']:,}.", file=sys.stderr)
         if not stats['total']:
@@ -254,6 +293,16 @@ def main():
     except OSError as error:
         sys.exit(f'Could not create viewer: {error.strerror}. Choose a new filename in an existing directory.')
     print(output)
+    if private_moment:
+        try:
+            path = options.private_moments.expanduser().resolve()
+            with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='utf-8') as handle:
+                handle.write(private_moment[0] + '\n')
+        except OSError as error:
+            sys.exit(f'No private question saved: {error.strerror}. Choose a new filename in an existing directory.')
+        print(f'Private question saved locally: {path}', file=sys.stderr)
+    elif options.private_moments:
+        print('No matching quirky question found. No private file written.', file=sys.stderr)
 
 
 if __name__ == '__main__':
