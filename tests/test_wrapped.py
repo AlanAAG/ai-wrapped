@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'skills' / 'ai-wrapped' / 'scripts'))
 from wrapped import collect, demo, viewer
@@ -91,6 +92,40 @@ class WrappedTests(unittest.TestCase):
         self.assertEqual(public['themes']['business'], 2)
         self.assertEqual(private, [question])
         self.assertNotIn('PRIVADO_123', viewer({'stats': public, 'lang': 'es', 'demo': False}))
+
+    def test_chatgpt_zip_uses_active_branch_and_deduplicates(self):
+        def node(identity, parent, role, parts, timestamp=1767321000, **metadata):
+            return {'parent': parent, 'message': {
+                'id': identity, 'author': {'role': role}, 'create_time': timestamp,
+                'content': {'parts': parts}, 'metadata': metadata,
+            }}
+
+        chat = [{
+            'conversation_id': 'HIDDEN_CHAT_ID', 'title': 'HIDDEN_TITLE', 'current_node': 'answer',
+            'mapping': {
+                'draft': node('draft', None, 'user', ['Tengo una idea de negocio']),
+                'before': node('before', None, 'user', ['Old year'], timestamp=1767000000),
+                'hidden': node('hidden', 'before', 'user', ['Tengo una idea'], is_visually_hidden_from_conversation=True),
+                'question': node('question', 'hidden', 'user', ['Gracias PRIVADO_987', {'asset_pointer': 'hidden.png'}]),
+                'answer': node('answer', 'question', 'assistant', ['Intenta otra vez']),
+            },
+        }]
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            export = root / 'Export test.zip'
+            with ZipFile(export, 'w') as archive:
+                archive.writestr('exports/conversations-000.json', json.dumps(chat))
+                archive.writestr('exports/conversations-001.json', json.dumps(chat))
+                archive.writestr('account.json', 'invalid contents; irrelevant to parser')
+            stats, diagnostics = collect({}, 2026, timezone.utc, chatgpt_export=export)
+        self.assertEqual(diagnostics['chat_files'], 2)
+        self.assertEqual(stats['agents'], {'chatgpt': 1})
+        self.assertEqual(stats['sessions'], 1)
+        self.assertEqual(stats['habits'], {'thanks': 1})
+        self.assertEqual(stats['pitchMessages'], 0)
+        html = viewer({'stats': stats, 'lang': 'es', 'demo': False})
+        for private in ('HIDDEN_TITLE', 'HIDDEN_CHAT_ID', 'PRIVADO_987'):
+            self.assertNotIn(private, html)
 
     def test_demo_distribution_matches_total(self):
         stats = demo(2026)

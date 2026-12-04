@@ -7,7 +7,7 @@ const number = new Intl.NumberFormat(es ? 'es' : 'en');
 const n = value => number.format(value);
 const byId = id => document.getElementById(id);
 const titleCase = text => text.slice(0, 1).toUpperCase() + text.slice(1);
-const labels = {codex: 'Codex', claude: 'Claude Code'};
+const labels = {codex: 'Codex', claude: 'Claude Code', chatgpt: 'ChatGPT'};
 const themeLabels = {
   debug: t('Debugging', 'Depuración'), design: t('Design', 'Diseño'), research: t('Research', 'Investigación'),
   shipping: t('Shipping', 'Publicación'), building: t('Building', 'Construcción'),
@@ -107,10 +107,11 @@ function buildCards(s) {
     const split = top(s.agents);
     const sourceCount = split[0][1];
     const percentage = Math.round(sourceCount / s.total * 100);
-    const tied = sourceCount === split[1][1];
+    const leaders = split.filter(([, count]) => count === sourceCount).map(([key]) => labels[key]);
+    const tied = leaders.length > 1;
     add('split', t('THE LINEUP', 'EL EQUIPO'), tied ? t('Double feature', 'Función doble') : t('Most played', 'Tu más usado'),
-      tied ? '50 / 50' : `${percentage}%`,
-      tied ? t(`${n(sourceCount)} messages with each agent`, `${n(sourceCount)} mensajes con cada agente`)
+      tied && split.length === 2 ? '50 / 50' : `${percentage}%`,
+      tied ? t(`${n(sourceCount)} messages each with ${leaders.join(' + ')}`, `${n(sourceCount)} mensajes por agente entre ${leaders.join(' + ')}`)
         : t(`of your messages went to ${sources[0]}`, `de tus mensajes fueron para ${sources[0]}`),
       split.map(([key, value]) => `${labels[key]}  ${n(value)}`).join('  /  '), 'split', {ratio: sourceCount / s.total});
   }
@@ -281,16 +282,22 @@ function update() {
 
 function updateShare() {
   const button = byId('share-story');
-  button.hidden = !shareFile;
+  button.textContent = shareFile ? t('Share Story', 'Compartir Story') : t('Download Story', 'Descargar Story');
   button.disabled = busy || !included.has(cards[current].id);
 }
 
 byId('share-story').addEventListener('click', async () => {
-  if (!shareFile || busy || !included.has(cards[current].id)) return;
+  if (busy || !included.has(cards[current].id)) return;
+  if (!shareFile) {
+    byId('story-png').click();
+    return;
+  }
   try {
     await navigator.share({files: [shareFile]});
   } catch (error) {
     if (error.name !== 'AbortError') {
+      shareFile = undefined;
+      updateShare();
       byId('status').textContent = t('Use Download Story PNG to share manually.', 'Usa Descargar Story PNG para compartir desde la galería.');
     }
   }
@@ -456,7 +463,6 @@ const copy = {
     : t('Browse the cards and choose what goes into your export.', 'Explora las tarjetas y elige cuáles quieres compartir.'),
   source: t('Get the skill on GitHub ↗', 'Consigue la skill en GitHub ↗'),
   'include-label': t('Include this card in exports', 'Incluir esta tarjeta en las descargas'),
-  'share-story': t('Share Story image', 'Compartir imagen de Story'),
   'story-png': t('Download Story PNG', 'Descargar Story PNG'),
   'story-pack': t('Selected Stories ZIP', 'Stories seleccionadas ZIP'),
   'feed-png': t('Feed PNG · 4:5', 'Feed PNG · 4:5'),

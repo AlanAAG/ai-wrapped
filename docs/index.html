@@ -40,7 +40,7 @@ main {
   align-items: center;
   padding: 30px 22px;
 }
-.story { width: min(42vw, calc((100dvh - 216px) * .5625), 430px); min-width: min(290px, 100%); }
+.story { width: min(42vw, calc((100dvh - 264px) * .5625), 430px); min-width: min(290px, 100%); }
 .frame { border-radius: 7px; overflow: hidden; background: #282822; touch-action: pan-y; }
 canvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; }
 .steps { display: flex; gap: 5px; margin-bottom: 6px; }
@@ -62,10 +62,9 @@ fieldset { border: 0; border-top: 1px solid var(--line); padding: 15px 0 0; marg
 legend { padding: 0 9px 0 0; font-weight: 800; }
 .toggle { display: flex; gap: 9px; align-items: center; font-size: 14px; min-height: 34px; margin-bottom: 8px; }
 .toggle input { accent-color: var(--accent); width: 17px; height: 17px; margin: 0; flex: none; }
-.share-story { width: 100%; border-color: var(--accent); margin-bottom: 7px; }
+.share-story { width: 100%; background: var(--accent); color: var(--bg); border-color: var(--accent); margin-top: 8px; }
 .actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; }
 .actions button { text-align: left; font-size: 13px; }
-#story-png { color: var(--bg); background: var(--accent); border-color: var(--accent); }
 .caption { padding-left: 0; border-color: transparent; color: var(--accent); font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
 .caption:hover { border-color: transparent; }
 textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 9px; border-radius: 6px; font: inherit; }
@@ -74,7 +73,7 @@ textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px s
 @media (max-width: 660px) {
   .masthead { height: 54px; }
   main { grid-template-columns: minmax(0, 390px); gap: 30px; padding-top: 8px; }
-  .story { width: min(100%, max(245px, calc((100svh - 154px) * .5625))); min-width: 0; justify-self: center; }
+  .story { width: min(100%, max(245px, calc((100svh - 203px) * .5625))); min-width: 0; justify-self: center; }
   aside h1 { max-width: none; }
 }
 </style>
@@ -95,6 +94,7 @@ textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px s
       <span id="position" aria-live="polite"></span>
       <button id="next" type="button">→</button>
     </div>
+    <button id="share-story" class="share-story" type="button"></button>
   </section>
   <aside>
     <h1 id="heading"></h1>
@@ -103,7 +103,6 @@ textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px s
     <fieldset id="share-options">
       <legend id="export-title"></legend>
       <label class="toggle"><input id="include" type="checkbox"><span id="include-label"></span></label>
-      <button id="share-story" class="share-story" type="button" hidden></button>
       <div class="actions">
         <button id="story-png" type="button"></button>
         <button id="story-pack" type="button"></button>
@@ -129,7 +128,7 @@ const number = new Intl.NumberFormat(es ? 'es' : 'en');
 const n = value => number.format(value);
 const byId = id => document.getElementById(id);
 const titleCase = text => text.slice(0, 1).toUpperCase() + text.slice(1);
-const labels = {codex: 'Codex', claude: 'Claude Code'};
+const labels = {codex: 'Codex', claude: 'Claude Code', chatgpt: 'ChatGPT'};
 const themeLabels = {
   debug: t('Debugging', 'Depuración'), design: t('Design', 'Diseño'), research: t('Research', 'Investigación'),
   shipping: t('Shipping', 'Publicación'), building: t('Building', 'Construcción'),
@@ -229,10 +228,11 @@ function buildCards(s) {
     const split = top(s.agents);
     const sourceCount = split[0][1];
     const percentage = Math.round(sourceCount / s.total * 100);
-    const tied = sourceCount === split[1][1];
+    const leaders = split.filter(([, count]) => count === sourceCount).map(([key]) => labels[key]);
+    const tied = leaders.length > 1;
     add('split', t('THE LINEUP', 'EL EQUIPO'), tied ? t('Double feature', 'Función doble') : t('Most played', 'Tu más usado'),
-      tied ? '50 / 50' : `${percentage}%`,
-      tied ? t(`${n(sourceCount)} messages with each agent`, `${n(sourceCount)} mensajes con cada agente`)
+      tied && split.length === 2 ? '50 / 50' : `${percentage}%`,
+      tied ? t(`${n(sourceCount)} messages each with ${leaders.join(' + ')}`, `${n(sourceCount)} mensajes por agente entre ${leaders.join(' + ')}`)
         : t(`of your messages went to ${sources[0]}`, `de tus mensajes fueron para ${sources[0]}`),
       split.map(([key, value]) => `${labels[key]}  ${n(value)}`).join('  /  '), 'split', {ratio: sourceCount / s.total});
   }
@@ -403,16 +403,22 @@ function update() {
 
 function updateShare() {
   const button = byId('share-story');
-  button.hidden = !shareFile;
+  button.textContent = shareFile ? t('Share Story', 'Compartir Story') : t('Download Story', 'Descargar Story');
   button.disabled = busy || !included.has(cards[current].id);
 }
 
 byId('share-story').addEventListener('click', async () => {
-  if (!shareFile || busy || !included.has(cards[current].id)) return;
+  if (busy || !included.has(cards[current].id)) return;
+  if (!shareFile) {
+    byId('story-png').click();
+    return;
+  }
   try {
     await navigator.share({files: [shareFile]});
   } catch (error) {
     if (error.name !== 'AbortError') {
+      shareFile = undefined;
+      updateShare();
       byId('status').textContent = t('Use Download Story PNG to share manually.', 'Usa Descargar Story PNG para compartir desde la galería.');
     }
   }
@@ -578,7 +584,6 @@ const copy = {
     : t('Browse the cards and choose what goes into your export.', 'Explora las tarjetas y elige cuáles quieres compartir.'),
   source: t('Get the skill on GitHub ↗', 'Consigue la skill en GitHub ↗'),
   'include-label': t('Include this card in exports', 'Incluir esta tarjeta en las descargas'),
-  'share-story': t('Share Story image', 'Compartir imagen de Story'),
   'story-png': t('Download Story PNG', 'Descargar Story PNG'),
   'story-pack': t('Selected Stories ZIP', 'Stories seleccionadas ZIP'),
   'feed-png': t('Feed PNG · 4:5', 'Feed PNG · 4:5'),
