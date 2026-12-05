@@ -1,6 +1,6 @@
 # AI Wrapped
 
-Your year with Codex and Claude Code, in Stories. Find your peak hour, your top topics, your recurring pitches, and the question that went off script. The skill counts messages from your local logs and turns them into a deck you can share.
+Your year across AI chat and coding agents, in Stories. Find your peak hour, your top topics, your recurring pitches, and the question that went off script. The skill combines local Codex and Claude Code logs with the chat sources you provide and turns them into one deck you can share.
 
 ## Install once
 
@@ -29,6 +29,20 @@ Already have this repository on your machine? Run `bash install.sh both` from it
 - **ChatGPT.** [Copy the quick prompt](skills/ai-wrapped/assets/chatgpt-prompt.txt) into a regular chat. It makes a qualitative recap using the context available there and gives you a Story to screenshot. [How ChatGPT memory works](https://help.openai.com/en/articles/8590148-memory-in-chatgpt)
 - **Demo.** Open [the demo HTML](docs/index.html) in your browser to see a fictional recap and try the downloads.
 
+## Use chat and code together
+
+Run the skill with the paths to any chat exports you already have. For example, ask **“Run AI Wrapped with my ChatGPT export at [path] and my Claude export at [path].”** The skill adds them to the local Codex and Claude Code logs and shows the four sources separately in the viewer.
+
+```sh
+python3 skills/ai-wrapped/scripts/wrapped.py \
+  --chatgpt-export "/path/to/openai-export.zip" \
+  --claude-export "/path/to/anthropic-export.zip"
+```
+
+Each import accepts a ZIP, a conversations JSON file, or an extracted folder. Repeat the flag for split exports. [ChatGPT export help](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data) · [Claude export help](https://support.claude.com/en/articles/9450526-export-your-claude-data)
+
+To add chat context without an export, paste the [quick context prompt](skills/ai-wrapped/assets/chat-context-prompt.txt) in ChatGPT or Claude, then give its JSON response to the installed skill. The chat cues may supplement topics, pitches, habits, and the wildcard card. The activity totals and streak use actual messages from the logs and any imports.
+
 ## The same ten cards every time
 
 Cover, activity, peak hour, peak month, top topics, pitches, unexpected question, catchphrase, alter ego, and agent lineup. Every card keeps its spot, colors, and title. If a pattern is missing, its card says so. Selected downloads keep the original card numbers.
@@ -41,7 +55,7 @@ Cover, activity, peak hour, peak month, top topics, pitches, unexpected question
 
 ## What it reads
 
-The skill counts recognized text messages in Codex and Claude Code logs for the selected year. Your local viewer and exports contain aggregate stats and fixed labels. The generator runs on your device with no API calls or telemetry. Theme categories, pitch detection, and the alter ego use keyword heuristics. A pitch count measures matching messages and sessions.
+The skill counts recognized text messages from the included coding logs and chat exports for the selected year. Your local viewer and exports contain aggregate stats and fixed labels. The generator runs on your device with no API calls or telemetry. Theme categories, pitch detection, and the alter ego use keyword heuristics. A pitch count measures matching messages and sessions.
 
 The ChatGPT prompt works within ChatGPT and uses only the context that chat can reference. Its recap is qualitative. Your exact usage totals require a data source that can be counted.
 

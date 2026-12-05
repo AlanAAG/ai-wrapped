@@ -1,5 +1,7 @@
 from datetime import timezone, timedelta
 import json
+import re
+import subprocess
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -128,6 +130,56 @@ class WrappedTests(unittest.TestCase):
         html = viewer({'stats': stats, 'lang': 'es', 'demo': False})
         for private in ('HIDDEN_TITLE', 'HIDDEN_CHAT_ID', 'PRIVADO_987'):
             self.assertNotIn(private, html)
+
+    def test_cli_combines_four_sources_by_default(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_log(root / 'codex/record.jsonl', codex('event_msg', {'type': 'user_message',
+                      'message': 'fix a bug'}, '2026-01-01T13:20:00Z'))
+            write_log(root / 'code/record.jsonl', claude('same-id', 'Please research this idea.'))
+            chatgpt = root / 'gpt.json'
+            chatgpt.write_text(json.dumps([{'id': 'gpt-conversation', 'mapping': {'node': {'message': {
+                'id': 'same-id', 'author': {'role': 'user'}, 'create_time': 1767321000,
+                'content': {'parts': ['Design a CSS layout']},
+            }}}}]), encoding='utf-8')
+            claude_zip = root / 'claude-chat.zip'
+            conversations = [{'uuid': 'claude-chat-conversation', 'chat_messages': [
+                {'uuid': 'same-id', 'sender': 'human', 'created_at': '2026-01-03T12:00:00Z',
+                 'content': [{'type': 'text', 'text': 'I have an idea, ' + SECRET}], 'text': 'duplicate'},
+                {'uuid': 'assistant', 'sender': 'assistant', 'created_at': '2026-01-03T12:12:00Z',
+                 'text': 'Please please'},
+            ]}]
+            with ZipFile(claude_zip, 'w') as archive:
+                archive.writestr('nested/conversations.json', json.dumps(conversations))
+            output = root / 'wrapped.html'
+            base = [sys.executable, str(Path(sys.path[0]) / 'wrapped.py'), '--year', '2026', '--timezone', 'UTC',
+                    '--codex-dir', str(root / 'codex'), '--claude-dir', str(root / 'code')]
+            result = subprocess.run(base + ['--chatgpt-export', str(chatgpt), '--claude-export', str(claude_zip),
+                                             '--claude-export', str(claude_zip), '--output', str(output)],
+                                    text=True, capture_output=True, check=True)
+            html = output.read_text(encoding='utf-8')
+            stats = json.loads(re.search(r'id="wrapped-state">(.*?)</script>', html)[1])['stats']
+            self.assertIn('Counted sources:', result.stderr)
+            self.assertEqual(stats['agents'], {'codex': 1, 'claude': 1, 'chatgpt': 1, 'claude-chat': 1})
+            self.assertEqual(stats['total'], 4)
+            self.assertEqual(stats['streak'], 3)
+            self.assertEqual(stats['pitchMessages'], 1)
+            self.assertEqual(stats['habits'], {'please': 1})
+            self.assertNotIn('PRIVATE_PROJECT', html)
+
+            quick = root / 'context.json'
+            quick.write_text(json.dumps({'year': 2026, 'source': 'chatgpt', 'themes': ['business', SECRET],
+                                         'pitch': True, 'habit': 'retry', 'oddQuestion': 'unexpected'}), encoding='utf-8')
+            quick_output = root / 'with-context.html'
+            subprocess.run(base + ['--chat-context', str(quick), '--output', str(quick_output)],
+                           text=True, capture_output=True, check=True)
+            quick_html = quick_output.read_text(encoding='utf-8')
+            merged = json.loads(re.search(r'id="wrapped-state">(.*?)</script>', quick_html)[1])['stats']
+            self.assertEqual(merged['total'], 2)
+            self.assertEqual(merged['pitchMessages'], 0)
+            self.assertEqual(merged['chatContext']['chatgpt']['themes'], ['business'])
+            self.assertTrue(merged['chatContext']['chatgpt']['pitch'])
+            self.assertNotIn('PRIVATE_PROJECT', quick_html)
 
     def test_demo_distribution_matches_total(self):
         stats = demo(2026)

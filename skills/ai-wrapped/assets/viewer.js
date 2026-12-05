@@ -7,7 +7,7 @@ const number = new Intl.NumberFormat(es ? 'es' : 'en');
 const n = value => number.format(value);
 const byId = id => document.getElementById(id);
 const titleCase = text => text.slice(0, 1).toUpperCase() + text.slice(1);
-const labels = {codex: 'Codex', claude: 'Claude Code', chatgpt: 'ChatGPT'};
+const labels = {codex: 'Codex', claude: 'Claude Code', chatgpt: 'ChatGPT', 'claude-chat': 'Claude Chat'};
 const themeLabels = {
   debug: t('Debugging', 'Depuración'), design: t('Design', 'Diseño'), research: t('Research', 'Investigación'),
   shipping: t('Shipping', 'Publicación'), building: t('Building', 'Construcción'),
@@ -75,7 +75,12 @@ function buildCards(s) {
   const themeRanks = top(s.themes).slice(0, 3);
   const [mainTheme, themeCount = 0] = themeRanks[0] || [];
   const [habit, habitCount = 0] = top(s.habits)[0] || [];
-  const [question, questionDetail] = moments[s.oddQuestion] || [
+  const context = Object.values(s.chatContext || {});
+  const chatThemes = [...new Set(context.flatMap(item => item.themes))].map(key => themeLabels[key]);
+  const chatPitch = context.some(item => item.pitch);
+  const chatHabit = context.find(item => item.habit)?.habit;
+  const chatQuestion = context.find(item => item.oddQuestion)?.oddQuestion;
+  const [question, questionDetail] = moments[s.oddQuestion || chatQuestion] || [
     t('Under wraps', 'En misterio'), t('No unusual question stood out in the available logs.', 'No destacó una pregunta rara en los registros disponibles.'),
   ];
   const [persona, personaJoke] = themeCount >= 3 ? personas[mainTheme] : [
@@ -111,17 +116,21 @@ function buildCards(s) {
     themeCount ? themeLabels[mainTheme] : t('Still open', 'Por descubrir'),
     themeCount ? t(`${n(themeCount)} messages matched your top topic`, `${n(themeCount)} mensajes sobre tu tema principal`) :
       t('The available messages did not match a tracked topic.', 'Los mensajes disponibles no coincidieron con los temas que medimos.'),
-    t('A message can match more than one topic.', 'Un mensaje puede coincidir con varios temas.'),
+    chatThemes.length ? t(`Chat context also surfaced ${chatThemes.slice(0, 3).join(', ')}.`, `El contexto de chat también apunta a ${chatThemes.slice(0, 3).join(', ')}.`) :
+      t('A message can match more than one topic.', 'Un mensaje puede coincidir con varios temas.'),
     {ranks: themeRanks.map(([key, count]) => [themeLabels[key], count])});
   add('pitches', t('THE PITCH ROOM', 'LA SALA DE PITCHES'), t('Hear me out…', 'Tengo una idea…'), n(s.pitchMessages),
     t(`pitch-like messages in ${n(s.pitchSessions)} sessions`, `mensajes con señales de pitch en ${n(s.pitchSessions)} sesiones`),
+    chatPitch ? t('Chat context also suggests a pitch.', 'El contexto de chat también sugiere un pitch.') :
     s.pitchMessages ? t('Some of those ideas already had a deck.', 'Seguro alguna de esas ideas ya tenía deck.') :
       t('The pitch room was quiet in the available logs.', 'La sala de pitches estuvo tranquila en los registros disponibles.'));
   add('odd', t('THE WILDCARD', 'LA PREGUNTA MÁS RANDOM'), t('Wait, what?', 'A ver, ¿qué?'), question, questionDetail,
-    t('Picked by curiosity and humor cues.', 'Detectada por señales de curiosidad o humor.'));
+    !s.oddQuestion && chatQuestion ? t('Pattern from qualitative chat context.', 'Patrón del contexto cualitativo de chat.') :
+      t('Picked by curiosity and humor cues.', 'Detectada por señales de curiosidad o humor.'));
   add('habit', t('YOUR CATCHPHRASE', 'TU COLETILLA'), t('On repeat', 'En bucle'),
-    habitCount >= 2 ? habitLabels[habit] : t('Mixing it up', 'Sin estribillo'),
+    habitCount >= 2 ? habitLabels[habit] : chatHabit ? habitLabels[chatHabit] : t('Mixing it up', 'Sin estribillo'),
     habitCount >= 2 ? t(`×${n(habitCount)} messages with this phrase or a variant`, `×${n(habitCount)} mensajes con esta frase o una variante`) :
+      chatHabit ? t('A habit suggested by qualitative chat context.', 'Un hábito que sugiere el contexto cualitativo de chat.') :
       t('None of the tracked phrases showed up twice.', 'Ninguna de las frases que medimos apareció dos veces.'),
     habitCount >= 2 ? habitJokes[habit] : t('The script is still improvising.', 'El guion sigue improvisando.'));
   add('persona', t('YOUR BUILDING STYLE', 'TU FORMA DE TRABAJAR'), t('Your AI alter ego', 'Tu alter ego'), persona,
@@ -447,6 +456,8 @@ function webBlob(selection) {
   page.querySelector('#position').textContent = '';
   page.querySelector('#card').removeAttribute('aria-label');
   page.querySelector('#status').textContent = '';
+  page.querySelector('#coverage').textContent = '';
+  page.querySelector('#coverage').hidden = true;
   page.querySelector('#quick-status').textContent = '';
   page.querySelector('#quick-prompt').textContent = '';
   page.querySelector('#caption-text').textContent = '';
@@ -482,7 +493,7 @@ async function runExport(action) {
 const copy = {
   edition: state.demo ? t('SYNTHETIC DEMO', 'DEMO CON DATOS FICTICIOS') : state.shared ? t('SHARED RECAP', 'RESUMEN COMPARTIDO') : t('LOCAL RECAP', 'RESUMEN LOCAL'),
   heading: state.demo ? t('Your year, in prompts.', 'Tu año en mensajes.') : t('The year you prompted.', 'Un año de hablar con la IA.'),
-  intro: state.demo ? t('Explore a fictional year of Codex and Claude Code. Run the skill locally to make yours.', 'Explora un año ficticio de Codex y Claude Code. Ejecuta la skill en tu equipo para hacer el tuyo.')
+  intro: state.demo ? t('Explore a fictional year across chat and coding agents. Run the skill locally to make yours.', 'Explora un año ficticio entre chats y agentes de código. Ejecuta la skill en tu equipo para hacer el tuyo.')
     : t('Browse the cards and choose what goes into your export.', 'Explora las tarjetas y elige cuáles quieres compartir.'),
   source: t('Install the skill ↗', 'Instalar la skill ↗'),
   'copy-prompt': t('Copy prompt for ChatGPT', 'Copiar prompt para ChatGPT'),
@@ -494,13 +505,24 @@ const copy = {
   pdf: t('LinkedIn PDF', 'PDF de LinkedIn'),
   web: t('Web page HTML', 'Página web HTML'),
   caption: t('Show caption draft', 'Ver texto para el post'),
-  privacy: t('Exports contain only the selected cards or the current PNG. Totals reflect recognized local text messages. Themes are based on keyword matches.',
-    'Cada descarga contiene las tarjetas seleccionadas o el PNG actual. Los totales reflejan los mensajes de texto reconocidos en tus registros locales. Los temas se estiman por palabras clave.'),
+  privacy: t('Exports contain only the selected cards or the current PNG. Totals reflect recognized text messages from the sources shown. Themes are based on keyword matches.',
+    'Cada descarga contiene las tarjetas seleccionadas o el PNG actual. Los totales reflejan los mensajes de texto reconocidos en las fuentes indicadas. Los temas se estiman por palabras clave.'),
 };
 
 document.documentElement.lang = state.lang;
 for (const [id, text] of Object.entries(copy)) byId(id).textContent = text;
 byId('source').hidden = !state.demo || location.hostname !== 'alanaag.github.io';
+if (state.stats) {
+  const counts = state.stats.agents;
+  const contexts = state.stats.chatContext || {};
+  const details = Object.keys(labels).map(key => {
+    const status = counts[key] ? n(counts[key]) :
+      contexts[key] ? t('context only', 'solo contexto') : t('no messages counted', 'sin mensajes contabilizados');
+    return `${labels[key]} · ${status}`;
+  });
+  byId('coverage').textContent = details.join(' | ');
+  byId('coverage').hidden = false;
+}
 byId('quick').hidden = !state.quickPrompt;
 byId('open-chatgpt').hidden = true;
 byId('quick-prompt').hidden = true;

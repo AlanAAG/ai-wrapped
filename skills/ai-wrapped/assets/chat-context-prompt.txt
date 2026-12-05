@@ -1,0 +1,5 @@
+Help me enrich my AI Wrapped for the current calendar year. Use this conversation and only the previous chat context you can actually reference. Return one JSON object with no Markdown or explanation:
+
+{"year":2026,"source":"chatgpt","themes":[],"pitch":false,"habit":null,"oddQuestion":null}
+
+Set year to the requested calendar year (use this year if I gave none). Set source to chatgpt if you are ChatGPT, or claude-chat if you are Claude. For themes use only supported matches among building, debug, design, research, shipping, business, automating, writing. Set pitch to true only if you saw a product idea or proposal. For habit use retry, quick, thanks, please, or null. For oddQuestion use hypothetical, confession, unexpected, or null. Leave uncertain fields empty. Include no numbers other than the year, quotes, names, or details from my messages.

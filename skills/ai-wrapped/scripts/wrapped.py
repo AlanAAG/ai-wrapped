@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
-AGENTS = {'codex': 'Codex', 'claude': 'Claude Code', 'chatgpt': 'ChatGPT'}
+AGENTS = {'codex': 'Codex', 'claude': 'Claude Code', 'chatgpt': 'ChatGPT', 'claude-chat': 'Claude Chat'}
 THEMES = {
     'debug': r'\b(debug\w*|bug[s]?|error\w*|fix\w*|arregl\w*|corrig\w*|fall[ao]\w*)\b',
     'design': r'\b(design\w*|diseñ\w*|css|ui|ux|layout|typography|tipograf\w*)\b',
@@ -216,63 +216,91 @@ def chat_nodes(conversation, mapping):
     return reversed(chain)
 
 
-def read_chatgpt(path, year, zone, diagnostics, keep_quote):
+def chatgpt_messages(conversation, zone):
+    mapping = dictionary(conversation.get('mapping'))
+    for node in chat_nodes(conversation, mapping):
+        message = dictionary(dictionary(node).get('message'))
+        if dictionary(message.get('author')).get('role') != 'user':
+            continue
+        if dictionary(message.get('metadata')).get('is_visually_hidden_from_conversation'):
+            continue
+        parts = dictionary(message.get('content')).get('parts')
+        raw_time = message.get('create_time')
+        if not isinstance(parts, list) or type(raw_time) not in (int, float):
+            continue
+        try:
+            stamp = datetime.fromtimestamp(raw_time, zone).astimezone(zone)
+        except (ValueError, OverflowError, OSError):
+            continue
+        yield message.get('id'), stamp, '\n'.join(part for part in parts if isinstance(part, str))
+
+
+def claude_chat_messages(conversation, zone):
+    for raw in conversation['chat_messages']:
+        message = dictionary(raw)
+        if message.get('sender') != 'human':
+            continue
+        stamp = event_time(message.get('created_at'), zone)
+        content = human_text(message.get('content'), {'text'})
+        yield message.get('uuid'), stamp, content or message.get('text')
+
+
+CHAT_ADAPTERS = {
+    'chatgpt': ('mapping', dict, chatgpt_messages),
+    'claude-chat': ('chat_messages', list, claude_chat_messages),
+}
+
+
+def read_chat_export(agent, path, year, zone, diagnostics, keep_quote, export_number):
+    field, shape, messages = CHAT_ADAPTERS[agent]
+    recognized = False
     for payload in chat_payloads(path):
         diagnostics['chat_files'] += 1
         conversations = payload if isinstance(payload, list) else dictionary(payload).get('conversations')
         if not isinstance(conversations, list):
-            diagnostics['unreadable_chat_files'] += 1
             continue
+        if not conversations:
+            recognized = True
         for index, record in enumerate(conversations):
             conversation = dictionary(record)
-            mapping = dictionary(conversation.get('mapping'))
-            if not mapping:
+            if not isinstance(conversation.get(field), shape):
                 continue
-            identity = conversation.get('conversation_id') or conversation.get('id')
-            session = identity if isinstance(identity, str) else f"export-{diagnostics['chat_files']}-{index}"
+            recognized = True
+            identity = conversation.get('conversation_id') or conversation.get('uuid') or conversation.get('id')
+            session = identity if isinstance(identity, str) else f"export-{export_number}-{diagnostics['chat_files']}-{index}"
             entries = []
-            for node in chat_nodes(conversation, mapping):
-                message = dictionary(dictionary(node).get('message'))
-                if dictionary(message.get('author')).get('role') != 'user':
+            for message_id, stamp, raw_text in messages(conversation, zone):
+                if not stamp or stamp.year != year:
                     continue
-                if dictionary(message.get('metadata')).get('is_visually_hidden_from_conversation'):
-                    continue
-                content = dictionary(message.get('content'))
-                parts = content.get('parts')
-                if not isinstance(parts, list):
-                    continue
-                text = human_text('\n'.join(part for part in parts if isinstance(part, str)), set())
-                raw_time = message.get('create_time')
-                if not text or type(raw_time) not in (int, float):
-                    continue
-                try:
-                    stamp = datetime.fromtimestamp(raw_time, zone).astimezone(zone)
-                except (ValueError, OverflowError, OSError):
-                    diagnostics['unreadable_rows'] += 1
-                    continue
-                if stamp.year == year:
-                    message_id = message.get('id')
+                text = human_text(raw_text, {'text'})
+                if text:
                     entries.append((stamp, message_id if isinstance(message_id, str) else None, features(text, keep_quote)))
-            yield 'chatgpt', session, entries
+            yield agent, session, entries
+    if not recognized:
+        raise ValueError(f'No {AGENTS[agent]} conversation JSON recognized in import #{export_number}.')
 
 
-def source_sessions(roots, year, zone, diagnostics, keep_quote, chatgpt_export):
+def source_sessions(roots, year, zone, diagnostics, keep_quote, chat_exports):
     for agent, directories in roots.items():
         for path in session_files(directories):
             diagnostics['files'] += 1
             session, entries = read_session(path, agent, year, zone, diagnostics, keep_quote)
             yield agent, session or path.name, entries
+    for agent, paths in chat_exports.items():
+        for number, path in enumerate(paths, start=1):
+            yield from read_chat_export(agent, path, year, zone, diagnostics, keep_quote, number)
+
+
+def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat_exports=None):
+    exports = dict(chat_exports or {})
     if chatgpt_export is not None:
-        yield from read_chatgpt(chatgpt_export, year, zone, diagnostics, keep_quote)
-
-
-def collect(roots, year, zone, private_moment=None, chatgpt_export=None):
+        exports['chatgpt'] = [*exports.get('chatgpt', []), chatgpt_export]
     diagnostics, counts, hour, weekdays, months = (Counter() for _ in range(5))
     days, themes, habits = Counter(), Counter(), Counter()
     sessions, seen, pitching_sessions = set(), set(), set()
     pitches, best_moment = 0, None
     for agent, session, entries in source_sessions(
-        roots, year, zone, diagnostics, private_moment is not None, chatgpt_export,
+        roots, year, zone, diagnostics, private_moment is not None, exports,
     ):
         session_key = (agent, session)
         repeated_at = Counter()
@@ -313,9 +341,40 @@ def collect(roots, year, zone, private_moment=None, chatgpt_export=None):
     }, diagnostics
 
 
+def load_chat_context(paths, year, counted_sources):
+    contexts = {}
+    for path in paths:
+        try:
+            data = json.loads(path.read_text(encoding='utf-8-sig'))
+        except (OSError, ValueError, RecursionError):
+            raise ValueError('Could not read chat context. Save the quick-context JSON as a local file.') from None
+        if not isinstance(data, dict) or data.get('year') != year:
+            raise ValueError('Chat context must use the selected recap year.')
+        source = data.get('source')
+        if not isinstance(source, str) or source not in CHAT_ADAPTERS:
+            raise ValueError('Chat context source must be chatgpt or claude-chat.')
+        if source in counted_sources:
+            continue
+        themes = data.get('themes')
+        habit = data.get('habit')
+        odd = data.get('oddQuestion')
+        previous = contexts.get(source, {})
+        summary = {
+            'themes': sorted(set(previous.get('themes', ())) | {
+                label for label in themes if isinstance(label, str) and label in THEMES
+            }) if isinstance(themes, list) else previous.get('themes', []),
+            'habit': habit if isinstance(habit, str) and habit in HABITS else previous.get('habit'),
+            'oddQuestion': odd if isinstance(odd, str) and odd in ODD_SIGNALS else previous.get('oddQuestion'),
+            'pitch': data.get('pitch') is True or previous.get('pitch', False),
+        }
+        if any(summary.values()):
+            contexts[source] = summary
+    return contexts
+
+
 def demo(year):
     return {
-        'year': year, 'total': 1842, 'agents': {'codex': 1234, 'claude': 608}, 'sessions': 267,
+        'year': year, 'total': 1842, 'agents': {'codex': 768, 'chatgpt': 466, 'claude': 401, 'claude-chat': 207}, 'sessions': 267,
         'activeDays': 142, 'streak': 11, 'busiestDay': 91,
         'hours': [56,40,28,19,9,5,6,11,18,35,52,105,94,72,82,105,133,97,106,118,136,145,289,81],
         'weekdays': [250,312,294,264,282,234,206],
@@ -340,9 +399,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--year', type=int, help='calendar year (default: current local year)')
     parser.add_argument('--agent', choices=('all', *AGENTS),
-                        help='defaults to local coding agents, or ChatGPT only when an export is provided')
-    parser.add_argument('--chatgpt-export', type=Path, metavar='ZIP_OR_JSON',
-                        help='read a ChatGPT data export ZIP, JSON, or extracted folder locally')
+                        default='all', help='by default combine all available local coding logs and supplied chat sources')
+    parser.add_argument('--chatgpt-export', type=Path, action='append', metavar='ZIP_OR_JSON',
+                        help='add a ChatGPT export (repeat for multiple ZIPs, JSONs or folders)')
+    parser.add_argument('--claude-export', type=Path, action='append', metavar='ZIP_OR_JSON',
+                        help='add a Claude Chat export (repeat for multiple ZIPs, JSONs or folders)')
+    parser.add_argument('--chat-context', type=Path, action='append', metavar='JSON_FILE', default=[],
+                        help='add quick chat context as qualitative evidence without using it for activity counts')
     parser.add_argument('--lang', choices=('en', 'es'), default='en')
     parser.add_argument('--timezone', help='IANA timezone, e.g. Asia/Shanghai (default: system local)')
     parser.add_argument('--codex-dir', type=Path, help='override the Codex session directory')
@@ -353,13 +416,18 @@ def main():
                         help='optionally write the selected question verbatim to a separate local text file')
     options = parser.parse_args()
     private_moment = [] if options.private_moments else None
-    selected = options.agent or ('chatgpt' if options.chatgpt_export else 'all')
-    if selected == 'chatgpt' and not options.chatgpt_export and not options.demo:
-        parser.error('--agent chatgpt requires --chatgpt-export')
-    if options.chatgpt_export and (selected not in ('chatgpt', 'all') or options.demo):
-        parser.error('--chatgpt-export requires ChatGPT as a source and cannot be used with --demo')
-    if options.demo and options.private_moments:
-        parser.error('--private-moments requires local logs; omit --demo')
+    selected = options.agent
+    exports = {key: [path.expanduser() for path in paths] for key, paths in (
+        ('chatgpt', options.chatgpt_export), ('claude-chat', options.claude_export),
+    ) if paths}
+    if selected in CHAT_ADAPTERS and selected not in exports and not options.demo:
+        parser.error(f'--agent {selected} requires its conversation export')
+    if any(selected not in ('all', key) for key in exports):
+        parser.error('select --agent all to combine coding logs and chat exports')
+    if options.chat_context and selected != 'all':
+        parser.error('use --agent all with --chat-context')
+    if options.demo and (exports or options.chat_context or options.private_moments):
+        parser.error('--demo uses only fictional data')
     try:
         zone = ZoneInfo(options.timezone) if options.timezone else None
     except (ZoneInfoNotFoundError, ValueError):
@@ -378,14 +446,19 @@ def main():
         }
         roots = {key: directories for key, directories in defaults.items() if selected in ('all', key)}
         try:
-            export = options.chatgpt_export.expanduser() if options.chatgpt_export else None
-            stats, diagnostics = collect(roots, year, zone, private_moment, export)
-        except (OSError, BadZipFile, RuntimeError, ValueError, RecursionError):
-            sys.exit('Could not read the ChatGPT export. Choose the original ZIP, a conversations JSON file, or its extracted folder.')
-        if export and (not diagnostics['chat_files'] or diagnostics['chat_files'] == diagnostics['unreadable_chat_files']):
-            sys.exit('No recognized conversation JSON in the ChatGPT export. Download a current export if you only have chat.html.')
-        print(f"Scanned {diagnostics['files']:,} local logs and {diagnostics['chat_files']:,} export files. Unreadable files: {diagnostics['unreadable_files'] + diagnostics['unreadable_chat_files']:,}. "
-              f"Skipped malformed rows: {diagnostics['unreadable_rows']:,}.", file=sys.stderr)
+            stats, diagnostics = collect(roots, year, zone, private_moment, chat_exports=exports)
+            stats['chatContext'] = load_chat_context(
+                [path.expanduser() for path in options.chat_context], year, stats['agents'],
+            )
+        except (OSError, BadZipFile, RuntimeError, json.JSONDecodeError, RecursionError):
+            sys.exit('Could not read a chat export. Choose the original ZIP, a conversations JSON file, or its extracted folder.')
+        except ValueError as error:
+            sys.exit(str(error))
+        print(f"Scanned {diagnostics['files']:,} local logs and {diagnostics['chat_files']:,} export files. "
+              f"Unreadable logs: {diagnostics['unreadable_files']:,}. Skipped malformed rows: {diagnostics['unreadable_rows']:,}.",
+              file=sys.stderr)
+        print('Counted sources: ' + (', '.join(AGENTS[key] for key in stats['agents']) or 'none') + '. '
+              'Qualitative sources: ' + (', '.join(AGENTS[key] for key in stats['chatContext']) or 'none') + '.', file=sys.stderr)
         if not stats['total']:
             sys.exit(f'No recognized text messages for {year}. Check --year / --agent, set a log directory, or try --demo.')
     if options.output:
