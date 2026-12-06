@@ -56,6 +56,7 @@ class WrappedTests(unittest.TestCase):
         self.assertEqual(stats['sessions'], 2)
         self.assertEqual(stats['hours'][7], 2)
         self.assertEqual(stats['hours'][14], 1)
+        self.assertEqual(stats['medianActiveDay'], 1.5)
         self.assertEqual(stats['streak'], 2)
         self.assertEqual(stats['habits'], {'please': 2, 'retry': 2, 'thanks': 1})
         self.assertEqual(stats['themes'], {'debug': 2, 'design': 1})

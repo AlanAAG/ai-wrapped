@@ -44,9 +44,9 @@ Each import accepts a ZIP, a conversations JSON file, or an extracted folder. Re
 
 To add chat context without an export, paste the [quick context prompt](skills/ai-wrapped/assets/chat-context-prompt.txt) in ChatGPT or Claude, then give its JSON response to the installed skill. The chat cues may supplement topics, pitches, habits, and the wildcard card. The activity totals and streak use actual messages from the logs and any imports.
 
-## The same ten cards every time
+## The same eleven cards every time
 
-Cover, activity, peak hour, side quest, top topics, pitches, unexpected question, catchphrase, alter ego, and agent lineup. Every card keeps its spot, colors, and title. If a pattern is missing, its card says so. Selected downloads keep the original card numbers.
+Cover, activity, peak hour, side quest, top topics, pitches, unexpected question, catchphrase, alter ego, agent lineup, and one recommendation for next year based on your patterns. Every card keeps its spot, colors, and title. If a pattern is missing, its card says so. Selected downloads keep the original card numbers.
 
 ## Share your recap
 

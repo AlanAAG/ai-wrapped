@@ -36,6 +36,7 @@ const cardStyles = [
   ['habit', 'receipt', '#f5ecce', '#202029', '#d0af60'],
   ['persona', 'burst', '#c9b4ff', '#21183f', '#966bf5'],
   ['split', 'split', '#252818', '#faf2de', '#eff957'],
+  ['next-year', 'future', '#ffdd53', '#31152e', '#fd835c'],
 ];
 const cardOrder = cardStyles.map(([id]) => id);
 
@@ -66,6 +67,60 @@ const habitJokes = {
   please: t('Polite. Persistent. Probably still waiting on the build.', 'Amable. Insistente. Seguramente esperando el build.'),
 };
 
+function nextYearMove(s, mainTheme, themeCount, retries) {
+  if (retries >= 8 && retries / s.total >= .05) {
+    return [
+      t('Bring receipts.', 'Trae pruebas.'),
+      t('Give your agent one example and a pass/fail check before asking for another revision.',
+        'Dale a tu agente un ejemplo y una prueba clara antes de pedir otra revisión.'),
+      t(`“Try again” had ${n(retries)} appearances. Give it a smaller role.`,
+        'Tu frase «otra vez» merece vacaciones.'),
+    ];
+  }
+  if (s.pitchMessages >= 2 && ['building', 'business', 'design'].includes(mainTheme)) {
+    return [
+      t('One pitch. 48h.', 'Un pitch. 48 h.'),
+      t('Pick one idea. Give yourself 48 hours to make a tiny demo and show it to one person.',
+        'Elige una idea. En 48 horas, arma una mini demo y enséñasela a una persona.'),
+      t(`Your logs had ${n(s.pitchMessages)} pitch signals. The next slide deck can wait.`,
+        `Aparecieron ${n(s.pitchMessages)} señales de pitch. El siguiente deck puede esperar.`),
+    ];
+  }
+  if (mainTheme === 'debug' && themeCount >= 3) {
+    return [
+      t('Make it fail first.', 'Primero, haz que falle.'),
+      t('Give your agent the smallest example that reproduces a bug. Turn it into a test before the fix.',
+        'Dale a tu agente el ejemplo más corto que reproduzca un bug. Haz la prueba antes del arreglo.'),
+      t(`${n(themeCount)} messages matched debugging. The detective deserves a day off.`,
+        `${n(themeCount)} mensajes sobre bugs. El detective merece un día libre.`),
+    ];
+  }
+  if (mainTheme === 'research' && themeCount >= 3) {
+    return [
+      t('Close the tabs.', 'Cierra las pestañas.'),
+      t('End your next rabbit hole with one decision, one source, and one thing to try.',
+        'Cierra tu próxima investigación con una decisión, una fuente y algo que probar.'),
+      t(`${n(themeCount)} messages matched research. Honor them with an actual decision.`,
+        `${n(themeCount)} mensajes tocaron investigación. Hónralos tomando una decisión.`),
+    ];
+  }
+  if (mainTheme === 'automating' && themeCount >= 3) {
+    return [
+      t('Delete a chore.', 'Borra un pendiente.'),
+      t('Pick one thing you did twice this week and turn it into a reusable workflow.',
+        'Elige algo que hiciste dos veces esta semana y conviértelo en un flujo reutilizable.'),
+      t(`Automation came up in ${n(themeCount)} messages. Give it something boring to do.`,
+        `La automatización apareció en ${n(themeCount)} mensajes. Ponla a hacer algo aburrido.`),
+    ];
+  }
+  return [
+    t('Ship one tiny win.', 'Saca algo chiquito.'),
+    t('Start your next AI session by naming one thing you can finish and show today.',
+      'Empieza tu próxima sesión nombrando algo que puedas terminar y mostrar hoy.'),
+    t('The side quest can have a spin-off.', 'La misión secundaria puede tener su propio spin-off.'),
+  ];
+}
+
 function buildCards(s) {
   const cards = [];
   const add = (id, tag, title, metric, detail, joke, extra = {}) =>
@@ -85,6 +140,9 @@ function buildCards(s) {
   const [mainTheme, themeCount = 0] = themeRanks[0] || [];
   const [habit, habitCount = 0] = top(s.habits)[0] || [];
   const retries = s.habits.retry || 0;
+  const please = s.habits.please || 0;
+  const thanks = s.habits.thanks || 0;
+  const courtesyRatio = thanks ? Math.round(please / thanks) : 0;
   const pitchSubjects = top(s.pitchTopics || {}).slice(0, 3).map(([key]) => pitchLabels[key]);
   const catchphrase = retries >= 2 ? 'retry' : habitCount >= 2 ? habit : undefined;
   const context = Object.values(s.chatContext || {});
@@ -105,23 +163,35 @@ function buildCards(s) {
   const leaders = split.filter(([, count]) => count === sourceCount).map(([key]) => labels[key]);
   const few = s.total < 5;
   const pending = t('Too early', 'Aún es pronto');
+  const dayMultiple = s.medianActiveDay ? s.busiestDay / s.medianActiveDay : 0;
+  const dayContrast = new Intl.NumberFormat(locale, {maximumFractionDigits: 1}).format(dayMultiple);
+  const monthShare = Math.round(peakMonth / s.total * 100);
+  const [nextMove, moveDetail, moveReason] = nextYearMove(s, mainTheme, themeCount, retries);
 
   add('cover', t('YEAR IN REVIEW', 'RESUMEN ANUAL'), t('My year with AI', 'Mi año con la IA'), String(s.year),
     sources.join(' + '), t('You said it was a quick question.', 'Dijiste que era una pregunta rápida.'));
   add('volume', t('THE NUMBERS', 'LOS NÚMEROS'), t('One more message', 'Un mensaje más'), n(s.total),
     t(`text messages across ${n(s.sessions)} sessions`, `mensajes de texto en ${n(s.sessions)} sesiones`),
-    t(`Biggest day: ${n(s.busiestDay)} messages. Best streak: ${n(s.streak)} days.`, `Tu mejor día: ${n(s.busiestDay)} mensajes. Tu mejor racha: ${n(s.streak)} días.`));
+    s.activeDays >= 5 && dayMultiple >= 2
+      ? t(`Your busiest day hit ${n(s.busiestDay)} prompts. That’s ${dayContrast}× your usual active day.`,
+        `Tu día más intenso tuvo ${n(s.busiestDay)} mensajes. Eso es ${dayContrast}× un día típico.`)
+      : t(`Longest streak: ${n(s.streak)} days. So much for “just one thing.”`,
+        `Mejor racha: ${n(s.streak)} días. Y eso que era «solo una cosa».`));
   add('hours', t('PEAK HOUR', 'HORA PICO'), t('Clocked in', 'Hora de fichar'), few ? pending : hoursTied > 1 ? t('A tie', 'Empate') : hour,
     few ? t('Five messages unlock your hourly pattern.', 'Con cinco mensajes aparece tu patrón por hora.') :
       hoursTied > 1 ? t(`${hoursTied} hours tied for the most messages`, `${hoursTied} franjas empataron en mensajes`) :
         t(`${n(s.hours[peak(s.hours)])} messages between ${hour} and the next hour`, `${n(s.hours[peak(s.hours)])} mensajes a partir de las ${hour}`),
-    t(`${n(night)} messages from midnight to 05:00.`, `${n(night)} mensajes entre medianoche y las 05:00.`),
+    night >= 3
+      ? t(`${n(night)} prompts between midnight and 5 a.m. The bot had the night shift.`,
+        `${n(night)} mensajes entre medianoche y las 5 a. m. Al bot le tocó turno nocturno.`)
+      : t('The midnight shift stayed quiet.', 'El turno de medianoche estuvo tranquilo.'),
     {values: s.hours});
   add('season', t('PLOT TWIST', 'GIRO DE TRAMA'), t('Side quest unlocked', 'Misión secundaria'),
     quest ? t(`${n(quest[2])} min`, `${n(quest[2])} min`) : t('Stayed on track', 'Sin desvíos'),
     quest ? t('Between two topic signals in the same session.', 'Entre dos temas detectados en la misma sesión.')
       : t('No quick topic switch surfaced in the logs.', 'No apareció un cambio rápido de tema en los registros.'),
-    monthsTied === 1 ? t(`Peak month: ${month} (${n(peakMonth)} messages).`, `Mes pico: ${month} (${n(peakMonth)} mensajes).`)
+    monthsTied === 1 ? t(`${month} alone got ${monthShare}% of your prompts. Your calendar was doing overtime.`,
+      `Solo en ${month} mandaste el ${monthShare}% de tus mensajes. Tu calendario hizo horas extra.`)
       : t('One tab, many possibilities.', 'Una pestaña, muchas posibilidades.'),
     {questTopics});
   add('themes', t('TOP TOPICS', 'TUS TEMAS MÁS COMUNES'), t('On heavy rotation', 'Tu tema en repeat'),
@@ -146,8 +216,11 @@ function buildCards(s) {
     catchphrase ? t(`×${n(s.habits[catchphrase])} messages with this phrase or a variant`, `×${n(s.habits[catchphrase])} mensajes con esta frase o una variante`) :
       chatHabit ? t('A habit suggested by qualitative chat context.', 'Un hábito que sugiere el contexto cualitativo de chat.') :
         t('None of the tracked phrases showed up twice.', 'Ninguna de las frases que medimos apareció dos veces.'),
-    catchphrase ? habitJokes[catchphrase] : t('The script is still improvising.', 'El guion sigue improvisando.'),
-    {tallies: [[t('PLEASE', 'POR FAVOR'), n(s.habits.please || 0)], [t('THANKS', 'GRACIAS'), n(s.habits.thanks || 0)]]});
+    courtesyRatio >= 3
+      ? t(`“Please” showed up ${n(courtesyRatio)}× as often as “thanks.” Someone’s due a performance review.`,
+        `Dijiste «por favor» ${n(courtesyRatio)}× más que «gracias». Al bot le urge su evaluación de desempeño.`)
+      : catchphrase ? habitJokes[catchphrase] : t('The script is still improvising.', 'El guion sigue improvisando.'),
+    {tallies: [[t('PLEASE', 'POR FAVOR'), n(please)], [t('THANKS', 'GRACIAS'), n(thanks)]]});
   add('persona', t('YOUR BUILDING STYLE', 'TU FORMA DE TRABAJAR'), t('Your AI alter ego', 'Tu alter ego'), persona,
     themeCount >= 3 ? t(`${n(themeCount)} messages hinted at ${themeLabels[mainTheme].toLowerCase()}`,
       `${n(themeCount)} mensajes dieron pistas de ${themeLabels[mainTheme].toLowerCase()}`) :
@@ -158,6 +231,10 @@ function buildCards(s) {
     leaders.length > 1 ? t(`${n(sourceCount)} messages each with ${leaders.join(' + ')}`, `${n(sourceCount)} mensajes por agente entre ${leaders.join(' + ')}`) :
       t(`${n(Math.round(ratio * 100))}% of your recognized messages`, `${n(Math.round(ratio * 100))}% de tus mensajes reconocidos`),
     split.map(([key, value]) => `${labels[key]} ${n(value)}`).join('  /  '), {ratio});
+  const nextYear = String(s.year + 1);
+  add('next-year', t('NEXT YEAR, SAME CHAOS', 'AÑO NUEVO, MISMO CAOS'),
+    t(`Your ${nextYear} move`, `Tu jugada para ${nextYear}`), nextMove, moveDetail,
+    moveReason, {nextYear});
   return cards;
 }
 
@@ -245,6 +322,18 @@ function drawArt(ctx, card, art, center, height, ink, accent) {
     line(ctx, items[0] || t('ONE TAB', 'UNA PESTAÑA'), 0, -113, 875, 90, 900);
     line(ctx, '↳', 0, 56, 300, 145, 900);
     line(ctx, items[1] || t('STILL HERE', 'SIGUES AQUÍ'), 0, 169, 875, 90, 900);
+  } else if (art === 'future') {
+    ctx.rotate(-.115);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(-470, -195, 970, 450);
+    ctx.fillRect(-500, -232, 970, 450);
+    ctx.strokeRect(-500, -232, 970, 450);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ink;
+    line(ctx, card.nextYear, -20, 115, 810, 255, 950, 'system-ui');
+    ctx.textAlign = 'left';
+    line(ctx, '↗', 363, -126, 90, 88);
   } else if (art === 'question') {
     for (let i = 0; i < 6; i++) {
       ctx.beginPath();

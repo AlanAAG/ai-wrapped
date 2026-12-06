@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+from statistics import median
 import sys
 import tempfile
 from zipfile import BadZipFile, ZipFile
@@ -468,6 +469,7 @@ def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat
     return {
         'year': year, 'total': sum(counts.values()), 'agents': dict(counts), 'sessions': len(sessions),
         'activeDays': len(days), 'streak': best_streak, 'busiestDay': max(days.values(), default=0),
+        'medianActiveDay': median(days.values()) if days else 0,
         'hours': [hour[i] for i in range(24)], 'weekdays': [weekdays[i] for i in range(7)],
         'months': [months[i] for i in range(1, 13)], 'themes': dict(themes), 'habits': dict(habits),
         'pitchMessages': pitches, 'pitchSessions': len(pitching_sessions), 'localWork': local_work, 'claudian': claudian,
@@ -509,7 +511,7 @@ def demo(year, provider='openai'):
     chat, code = PROVIDERS[provider]
     return {
         'year': year, 'total': 1842, 'agents': {chat: 1074, code: 768}, 'sessions': 267,
-        'activeDays': 142, 'streak': 11, 'busiestDay': 91,
+        'activeDays': 142, 'streak': 11, 'busiestDay': 91, 'medianActiveDay': 10,
         'hours': [56,40,28,19,9,5,6,11,18,35,52,105,94,72,82,105,133,97,106,118,136,145,289,81],
         'weekdays': [250,312,294,264,282,234,206],
         'months': [71,83,90,110,114,118,144,168,208,238,343,155],
