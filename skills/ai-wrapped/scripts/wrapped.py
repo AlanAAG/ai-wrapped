@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ASSETS = Path(__file__).resolve().parents[1] / 'assets'
 AGENTS = {'codex': 'Codex', 'claude': 'Claude Code', 'chatgpt': 'ChatGPT', 'claude-chat': 'Claude Chat'}
+PROVIDERS = {'openai': ('chatgpt', 'codex'), 'anthropic': ('claude-chat', 'claude')}
 THEMES = {
     'debug': r'\b(debug\w*|bug[s]?|error\w*|fix\w*|arregl\w*|corrig\w*|fall[ao]\w*)\b',
     'design': r'\b(design\w*|diseñ\w*|css|ui|ux|layout|typography|tipograf\w*)\b',
@@ -108,6 +109,7 @@ def features(text, keep_quote):
 
 def read_session(path, agent, year, zone, diagnostics, keep_quote):
     session = None
+    source_agent = agent
     primary, fallback = [], []
     mirrored_user_record = False
     generated_session = False
@@ -124,6 +126,8 @@ def read_session(path, agent, year, zone, diagnostics, keep_quote):
                 if agent == 'codex':
                     if kind == 'session_meta':
                         session = payload.get('id') or session
+                        if payload.get('originator') == 'codex_work_desktop':
+                            source_agent = 'chatgpt'
                         origin = payload.get('source')
                         if 'subagent' in dictionary(origin) or origin == 'subagent':
                             generated_session = True
@@ -160,8 +164,9 @@ def read_session(path, agent, year, zone, diagnostics, keep_quote):
     except OSError:
         diagnostics['unreadable_files'] += 1
     if generated_session:
-        return None, []
-    return session if isinstance(session, str) else None, primary if mirrored_user_record or agent == 'claude' else fallback
+        return source_agent, None, []
+    entries = primary if mirrored_user_record or agent == 'claude' else fallback
+    return source_agent, session if isinstance(session, str) else None, entries
 
 
 def session_files(roots):
@@ -280,27 +285,29 @@ def read_chat_export(agent, path, year, zone, diagnostics, keep_quote, export_nu
         raise ValueError(f'No {AGENTS[agent]} conversation JSON recognized in import #{export_number}.')
 
 
-def source_sessions(roots, year, zone, diagnostics, keep_quote, chat_exports):
+def source_sessions(roots, year, zone, diagnostics, keep_quote, chat_exports, selected):
     for agent, directories in roots.items():
         for path in session_files(directories):
             diagnostics['files'] += 1
-            session, entries = read_session(path, agent, year, zone, diagnostics, keep_quote)
-            yield agent, session or path.name, entries
+            source, session, entries = read_session(path, agent, year, zone, diagnostics, keep_quote)
+            if selected in ('all', source):
+                yield source, session or path.name, entries, source == 'chatgpt'
     for agent, paths in chat_exports.items():
         for number, path in enumerate(paths, start=1):
-            yield from read_chat_export(agent, path, year, zone, diagnostics, keep_quote, number)
+            for source, session, entries in read_chat_export(agent, path, year, zone, diagnostics, keep_quote, number):
+                yield source, session, entries, False
 
 
-def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat_exports=None):
+def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat_exports=None, selected='all'):
     exports = dict(chat_exports or {})
     if chatgpt_export is not None:
         exports['chatgpt'] = [*exports.get('chatgpt', []), chatgpt_export]
     diagnostics, counts, hour, weekdays, months = (Counter() for _ in range(5))
     days, themes, habits = Counter(), Counter(), Counter()
     sessions, seen, pitching_sessions = set(), set(), set()
-    pitches, best_moment = 0, None
-    for agent, session, entries in source_sessions(
-        roots, year, zone, diagnostics, private_moment is not None, exports,
+    pitches, local_work, best_moment = 0, 0, None
+    for agent, session, entries, is_local_work in source_sessions(
+        roots, year, zone, diagnostics, private_moment is not None, exports, selected,
     ):
         session_key = (agent, session)
         repeated_at = Counter()
@@ -313,6 +320,7 @@ def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat
             seen.add(key)
             sessions.add(session_key)
             counts[agent] += 1
+            local_work += is_local_work
             hour[stamp.hour] += 1
             weekdays[stamp.weekday()] += 1
             months[stamp.month] += 1
@@ -336,12 +344,12 @@ def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat
         'activeDays': len(days), 'streak': best_streak, 'busiestDay': max(days.values(), default=0),
         'hours': [hour[i] for i in range(24)], 'weekdays': [weekdays[i] for i in range(7)],
         'months': [months[i] for i in range(1, 13)], 'themes': dict(themes), 'habits': dict(habits),
-        'pitchMessages': pitches, 'pitchSessions': len(pitching_sessions),
+        'pitchMessages': pitches, 'pitchSessions': len(pitching_sessions), 'localWork': local_work,
         'oddQuestion': best_moment[1] if best_moment else None,
     }, diagnostics
 
 
-def load_chat_context(paths, year, counted_sources):
+def load_chat_context(paths, year):
     contexts = {}
     for path in paths:
         try:
@@ -353,8 +361,6 @@ def load_chat_context(paths, year, counted_sources):
         source = data.get('source')
         if not isinstance(source, str) or source not in CHAT_ADAPTERS:
             raise ValueError('Chat context source must be chatgpt or claude-chat.')
-        if source in counted_sources:
-            continue
         themes = data.get('themes')
         habit = data.get('habit')
         odd = data.get('oddQuestion')
@@ -372,9 +378,10 @@ def load_chat_context(paths, year, counted_sources):
     return contexts
 
 
-def demo(year):
+def demo(year, provider='openai'):
+    chat, code = PROVIDERS[provider]
     return {
-        'year': year, 'total': 1842, 'agents': {'codex': 768, 'chatgpt': 466, 'claude': 401, 'claude-chat': 207}, 'sessions': 267,
+        'year': year, 'total': 1842, 'agents': {chat: 1074, code: 768}, 'sessions': 267,
         'activeDays': 142, 'streak': 11, 'busiestDay': 91,
         'hours': [56,40,28,19,9,5,6,11,18,35,52,105,94,72,82,105,133,97,106,118,136,145,289,81],
         'weekdays': [250,312,294,264,282,234,206],
@@ -398,8 +405,10 @@ def viewer(state):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--year', type=int, help='calendar year (default: current local year)')
+    parser.add_argument('--provider', choices=PROVIDERS,
+                        help='choose one pair: OpenAI (ChatGPT and Codex) or Anthropic (Claude Chat and Claude Code)')
     parser.add_argument('--agent', choices=('all', *AGENTS),
-                        default='all', help='by default combine all available local coding logs and supplied chat sources')
+                        default='all', help='use the selected provider pair or restrict it to one source')
     parser.add_argument('--chatgpt-export', type=Path, action='append', metavar='ZIP_OR_JSON',
                         help='add a ChatGPT export (repeat for multiple ZIPs, JSONs or folders)')
     parser.add_argument('--claude-export', type=Path, action='append', metavar='ZIP_OR_JSON',
@@ -420,10 +429,10 @@ def main():
     exports = {key: [path.expanduser() for path in paths] for key, paths in (
         ('chatgpt', options.chatgpt_export), ('claude-chat', options.claude_export),
     ) if paths}
-    if selected in CHAT_ADAPTERS and selected not in exports and not options.demo:
+    if selected == 'claude-chat' and selected not in exports and not options.demo:
         parser.error(f'--agent {selected} requires its conversation export')
     if any(selected not in ('all', key) for key in exports):
-        parser.error('select --agent all to combine coding logs and chat exports')
+        parser.error('select your provider pair to combine coding logs and chat exports')
     if options.chat_context and selected != 'all':
         parser.error('use --agent all with --chat-context')
     if options.demo and (exports or options.chat_context or options.private_moments):
@@ -435,8 +444,20 @@ def main():
     year = datetime.now(zone).year if options.year is None else options.year
     if not 1 <= year <= 9999:
         parser.error('year must be between 1 and 9999')
+    try:
+        contexts = load_chat_context([path.expanduser() for path in options.chat_context], year)
+    except ValueError as error:
+        parser.error(str(error))
+    requested_sources = set(exports) | set(contexts)
+    if selected != 'all':
+        requested_sources.add(selected)
+    candidates = [key for key, pair in PROVIDERS.items() if requested_sources.issubset(pair)]
+    if not candidates or (options.provider and options.provider not in candidates):
+        parser.error('use one provider per recap: ChatGPT and Codex, or Claude Chat and Claude Code')
+    provider = options.provider or candidates[0]
+    pair = PROVIDERS[provider]
     if options.demo:
-        stats = demo(year)
+        stats = demo(year, provider)
     else:
         codex_home = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex').expanduser()
         claude_home = Path(os.environ.get('CLAUDE_CONFIG_DIR') or Path.home() / '.claude').expanduser()
@@ -444,12 +465,12 @@ def main():
             'codex': [options.codex_dir.expanduser()] if options.codex_dir else [codex_home / 'sessions', codex_home / 'archived_sessions'],
             'claude': [options.claude_dir.expanduser()] if options.claude_dir else [claude_home / 'projects'],
         }
-        roots = {key: directories for key, directories in defaults.items() if selected in ('all', key)}
+        roots = {key: directories for key, directories in defaults.items()
+                 if key in pair and selected in ('all', key, 'chatgpt')}
         try:
-            stats, diagnostics = collect(roots, year, zone, private_moment, chat_exports=exports)
-            stats['chatContext'] = load_chat_context(
-                [path.expanduser() for path in options.chat_context], year, stats['agents'],
-            )
+            stats, diagnostics = collect(roots, year, zone, private_moment, chat_exports=exports, selected=selected)
+            stats['chatContext'] = {source: context for source, context in contexts.items()
+                                    if source not in stats['agents']}
         except (OSError, BadZipFile, RuntimeError, json.JSONDecodeError, RecursionError):
             sys.exit('Could not read a chat export. Choose the original ZIP, a conversations JSON file, or its extracted folder.')
         except ValueError as error:
@@ -458,6 +479,7 @@ def main():
               f"Unreadable logs: {diagnostics['unreadable_files']:,}. Skipped malformed rows: {diagnostics['unreadable_rows']:,}.",
               file=sys.stderr)
         print('Counted sources: ' + (', '.join(AGENTS[key] for key in stats['agents']) or 'none') + '. '
+              f"Local ChatGPT Work messages: {stats['localWork']:,}. "
               'Qualitative sources: ' + (', '.join(AGENTS[key] for key in stats['chatContext']) or 'none') + '.', file=sys.stderr)
         if not stats['total']:
             sys.exit(f'No recognized text messages for {year}. Check --year / --agent, set a log directory, or try --demo.')
@@ -467,7 +489,7 @@ def main():
         output = Path(tempfile.mkdtemp(prefix=f'ai-wrapped-{year}-')) / 'index.html'
     try:
         with os.fdopen(os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='utf-8') as handle:
-            handle.write(viewer({'stats': stats, 'lang': options.lang, 'demo': options.demo}))
+            handle.write(viewer({'stats': stats, 'sourcePair': pair, 'lang': options.lang, 'demo': options.demo}))
     except OSError as error:
         sys.exit(f'Could not create viewer: {error.strerror}. Choose a new filename in an existing directory.')
     print(output)

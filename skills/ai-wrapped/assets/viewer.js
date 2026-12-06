@@ -7,7 +7,9 @@ const number = new Intl.NumberFormat(es ? 'es' : 'en');
 const n = value => number.format(value);
 const byId = id => document.getElementById(id);
 const titleCase = text => text.slice(0, 1).toUpperCase() + text.slice(1);
-const labels = {codex: 'Codex', claude: 'Claude Code', chatgpt: 'ChatGPT', 'claude-chat': 'Claude Chat'};
+const workCount = state.stats?.localWork || 0;
+const chatLabel = workCount && workCount === state.stats.agents.chatgpt ? 'ChatGPT Work' : 'ChatGPT';
+const labels = {codex: 'Codex', claude: 'Claude Code', chatgpt: chatLabel, 'claude-chat': 'Claude Chat'};
 const themeLabels = {
   debug: t('Debugging', 'Depuración'), design: t('Design', 'Diseño'), research: t('Research', 'Investigación'),
   shipping: t('Shipping', 'Publicación'), building: t('Building', 'Construcción'),
@@ -493,7 +495,7 @@ async function runExport(action) {
 const copy = {
   edition: state.demo ? t('SYNTHETIC DEMO', 'DEMO CON DATOS FICTICIOS') : state.shared ? t('SHARED RECAP', 'RESUMEN COMPARTIDO') : t('LOCAL RECAP', 'RESUMEN LOCAL'),
   heading: state.demo ? t('Your year, in prompts.', 'Tu año en mensajes.') : t('The year you prompted.', 'Un año de hablar con la IA.'),
-  intro: state.demo ? t('Explore a fictional year across chat and coding agents. Run the skill locally to make yours.', 'Explora un año ficticio entre chats y agentes de código. Ejecuta la skill en tu equipo para hacer el tuyo.')
+  intro: state.demo ? t('Explore a fictional year across chat and coding agents. Run the skill locally to make yours.', 'Explora un año ficticio entre chats y sesiones de código del mismo proveedor. Ejecuta la skill en tu equipo para hacer el tuyo.')
     : t('Browse the cards and choose what goes into your export.', 'Explora las tarjetas y elige cuáles quieres compartir.'),
   source: t('Install the skill ↗', 'Instalar la skill ↗'),
   'copy-prompt': t('Copy prompt for ChatGPT', 'Copiar prompt para ChatGPT'),
@@ -515,10 +517,12 @@ byId('source').hidden = !state.demo || location.hostname !== 'alanaag.github.io'
 if (state.stats) {
   const counts = state.stats.agents;
   const contexts = state.stats.chatContext || {};
-  const details = Object.keys(labels).map(key => {
+  const details = (state.sourcePair || Object.keys(counts)).map(key => {
     const status = counts[key] ? n(counts[key]) :
       contexts[key] ? t('context only', 'solo contexto') : t('no messages counted', 'sin mensajes contabilizados');
-    return `${labels[key]} · ${status}`;
+    const breakdown = key === 'chatgpt' && workCount && chatLabel !== 'ChatGPT Work'
+      ? t(` (${n(workCount)} local Work)`, ` (${n(workCount)} de Work local)`) : '';
+    return `${labels[key]} · ${status}${breakdown}`;
   });
   byId('coverage').textContent = details.join(' | ');
   byId('coverage').hidden = false;

@@ -1,6 +1,6 @@
 # AI Wrapped
 
-Your year across AI chat and coding agents, in Stories. Find your peak hour, your top topics, your recurring pitches, and the question that went off script. The skill combines local Codex and Claude Code logs with the chat sources you provide and turns them into one deck you can share.
+Your year across AI chat and coding agents, in Stories. Find your peak hour, your top topics, your recurring pitches, and the question that went off script. The skill pairs your chat history with the same provider’s local coding logs and turns them into one deck you can share.
 
 ## Install once
 
@@ -31,15 +31,16 @@ Already have this repository on your machine? Run `bash install.sh both` from it
 
 ## Use chat and code together
 
-Run the skill with the paths to any chat exports you already have. For example, ask **“Run AI Wrapped with my ChatGPT export at [path] and my Claude export at [path].”** The skill adds them to the local Codex and Claude Code logs and shows the four sources separately in the viewer.
+Pick one pair from the account you want to recap. **OpenAI** combines local ChatGPT Work sessions and any supplied ChatGPT export with Codex. **Anthropic** combines Claude Chat with Claude Code.
+
+In Codex, run `$ai-wrapped` to include local Work sessions automatically. To add cloud chats, say **“Run AI Wrapped with my ChatGPT export at [path].”** In Claude Code, say **“Run AI Wrapped with my Claude Chat export at [path].”** The viewer lists the two sources for your provider and shows if either contributed no messages. You can also run either command directly:
 
 ```sh
-python3 skills/ai-wrapped/scripts/wrapped.py \
-  --chatgpt-export "/path/to/openai-export.zip" \
-  --claude-export "/path/to/anthropic-export.zip"
+python3 skills/ai-wrapped/scripts/wrapped.py --provider openai --chatgpt-export "/path/to/openai-export.zip"
+python3 skills/ai-wrapped/scripts/wrapped.py --provider anthropic --claude-export "/path/to/anthropic-export.zip"
 ```
 
-Each import accepts a ZIP, a conversations JSON file, or an extracted folder. Repeat the flag for split exports. [ChatGPT export help](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data) · [Claude export help](https://support.claude.com/en/articles/9450526-export-your-claude-data)
+Each import accepts a ZIP, a conversations JSON file, or an extracted folder. Repeat the flag for split exports from the same account. [ChatGPT export help](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data) · [Claude export help](https://support.claude.com/en/articles/9450526-export-your-claude-data)
 
 To add chat context without an export, paste the [quick context prompt](skills/ai-wrapped/assets/chat-context-prompt.txt) in ChatGPT or Claude, then give its JSON response to the installed skill. The chat cues may supplement topics, pitches, habits, and the wildcard card. The activity totals and streak use actual messages from the logs and any imports.
 

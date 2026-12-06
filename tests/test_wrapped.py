@@ -131,11 +131,14 @@ class WrappedTests(unittest.TestCase):
         for private in ('HIDDEN_TITLE', 'HIDDEN_CHAT_ID', 'PRIVADO_987'):
             self.assertNotIn(private, html)
 
-    def test_cli_combines_four_sources_by_default(self):
+    def test_cli_pairs_each_chat_export_with_its_own_coding_logs(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)
             write_log(root / 'codex/record.jsonl', codex('event_msg', {'type': 'user_message',
                       'message': 'fix a bug'}, '2026-01-01T13:20:00Z'))
+            write_log(root / 'codex/work.jsonl', codex('session_meta',
+                      {'id': 'work-conversation', 'originator': 'codex_work_desktop'}),
+                      codex('event_msg', {'type': 'user_message', 'message': 'Research this topic'}, '2026-01-01T13:20:00Z'))
             write_log(root / 'code/record.jsonl', claude('same-id', 'Please research this idea.'))
             chatgpt = root / 'gpt.json'
             chatgpt.write_text(json.dumps([{'id': 'gpt-conversation', 'mapping': {'node': {'message': {
@@ -151,34 +154,44 @@ class WrappedTests(unittest.TestCase):
             ]}]
             with ZipFile(claude_zip, 'w') as archive:
                 archive.writestr('nested/conversations.json', json.dumps(conversations))
-            output = root / 'wrapped.html'
             base = [sys.executable, str(Path(sys.path[0]) / 'wrapped.py'), '--year', '2026', '--timezone', 'UTC',
                     '--codex-dir', str(root / 'codex'), '--claude-dir', str(root / 'code')]
-            result = subprocess.run(base + ['--chatgpt-export', str(chatgpt), '--claude-export', str(claude_zip),
-                                             '--claude-export', str(claude_zip), '--output', str(output)],
-                                    text=True, capture_output=True, check=True)
-            html = output.read_text(encoding='utf-8')
-            stats = json.loads(re.search(r'id="wrapped-state">(.*?)</script>', html)[1])['stats']
-            self.assertIn('Counted sources:', result.stderr)
-            self.assertEqual(stats['agents'], {'codex': 1, 'claude': 1, 'chatgpt': 1, 'claude-chat': 1})
-            self.assertEqual(stats['total'], 4)
-            self.assertEqual(stats['streak'], 3)
-            self.assertEqual(stats['pitchMessages'], 1)
-            self.assertEqual(stats['habits'], {'please': 1})
-            self.assertNotIn('PRIVATE_PROJECT', html)
+            cases = [
+                (['--chatgpt-export', str(chatgpt)], {'codex': 1, 'chatgpt': 2}, ['chatgpt', 'codex'], 0),
+                (['--claude-export', str(claude_zip)] * 2, {'claude': 1, 'claude-chat': 1}, ['claude-chat', 'claude'], 1),
+                ([], {'codex': 1, 'chatgpt': 1}, ['chatgpt', 'codex'], 0),
+                (['--agent', 'codex'], {'codex': 1}, ['chatgpt', 'codex'], 0),
+                (['--agent', 'chatgpt'], {'chatgpt': 1}, ['chatgpt', 'codex'], 0),
+            ]
+            for index, (arguments, counts, pair, pitches) in enumerate(cases):
+                output = root / f'wrapped-{index}.html'
+                result = subprocess.run(base + arguments + ['--output', str(output)], text=True, capture_output=True, check=True)
+                html = output.read_text(encoding='utf-8')
+                state = json.loads(re.search(r'id="wrapped-state">(.*?)</script>', html)[1])
+                self.assertIn('Counted sources:', result.stderr)
+                self.assertEqual(state['stats']['agents'], counts)
+                self.assertEqual(state['stats']['total'], sum(counts.values()))
+                self.assertEqual(state['stats']['pitchMessages'], pitches)
+                self.assertEqual(state['sourcePair'], pair)
+                self.assertEqual(state['stats']['localWork'], int('chatgpt' in counts))
+                self.assertNotIn('PRIVATE_PROJECT', html)
+            wrong = subprocess.run(base + ['--chatgpt-export', str(chatgpt), '--claude-export', str(claude_zip)],
+                                   text=True, capture_output=True)
+            self.assertEqual(wrong.returncode, 2)
+            self.assertIn('one provider per recap', wrong.stderr)
 
             quick = root / 'context.json'
-            quick.write_text(json.dumps({'year': 2026, 'source': 'chatgpt', 'themes': ['business', SECRET],
+            quick.write_text(json.dumps({'year': 2026, 'source': 'claude-chat', 'themes': ['business', SECRET],
                                          'pitch': True, 'habit': 'retry', 'oddQuestion': 'unexpected'}), encoding='utf-8')
             quick_output = root / 'with-context.html'
             subprocess.run(base + ['--chat-context', str(quick), '--output', str(quick_output)],
                            text=True, capture_output=True, check=True)
             quick_html = quick_output.read_text(encoding='utf-8')
             merged = json.loads(re.search(r'id="wrapped-state">(.*?)</script>', quick_html)[1])['stats']
-            self.assertEqual(merged['total'], 2)
+            self.assertEqual(merged['total'], 1)
             self.assertEqual(merged['pitchMessages'], 0)
-            self.assertEqual(merged['chatContext']['chatgpt']['themes'], ['business'])
-            self.assertTrue(merged['chatContext']['chatgpt']['pitch'])
+            self.assertEqual(merged['chatContext']['claude-chat']['themes'], ['business'])
+            self.assertTrue(merged['chatContext']['claude-chat']['pitch'])
             self.assertNotIn('PRIVATE_PROJECT', quick_html)
 
     def test_demo_distribution_matches_total(self):
