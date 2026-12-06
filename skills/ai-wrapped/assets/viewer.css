@@ -53,6 +53,13 @@ p { margin: 0; color: var(--muted); line-height: 1.5; }
 #quick textarea { margin-top: 8px; }
 #quick-status { font-size: 13px; margin-top: 4px; }
 #open-chatgpt { margin: 0 0 0 8px; }
+#receipts { margin-top: 18px; border-top: 1px solid var(--line); font-size: 14px; }
+#receipts summary { padding-top: 12px; cursor: pointer; color: var(--accent); font-weight: 750; }
+#receipts p, #receipts label { margin-top: 9px; }
+#receipts li + li { margin-top: 8px; }
+#receipts ul { padding-left: 19px; overflow-wrap: anywhere; }
+#receipts label { display: block; margin-bottom: 6px; }
+#receipts button { margin-top: 5px; }
 fieldset { border: 0; border-top: 1px solid var(--line); padding: 15px 0 0; margin: 28px 0 0; min-width: 0; }
 legend { padding: 0 9px 0 0; font-weight: 800; }
 .toggle { display: flex; gap: 9px; align-items: center; font-size: 14px; min-height: 34px; margin-bottom: 8px; }

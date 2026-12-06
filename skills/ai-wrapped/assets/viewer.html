@@ -38,6 +38,14 @@
       <textarea id="quick-prompt" rows="6" readonly hidden></textarea>
       <p id="quick-status" role="status"></p>
     </div>
+    <details id="receipts" hidden>
+      <summary id="receipt-title"></summary>
+      <p id="receipt-note"></p>
+      <ul id="receipt-entries"></ul>
+      <label for="share-line" id="share-line-label"></label>
+      <textarea id="share-line" maxlength="88" rows="2"></textarea>
+      <button id="apply-line" type="button"></button>
+    </details>
     <fieldset id="share-options">
       <legend id="export-title"></legend>
       <label class="toggle"><input id="include" type="checkbox"><span id="include-label"></span></label>

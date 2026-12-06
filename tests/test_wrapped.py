@@ -90,7 +90,12 @@ class WrappedTests(unittest.TestCase):
             public, _ = collect({'claude': [root]}, 2026, timezone.utc)
             private = []
             same_public, _ = collect({'claude': [root]}, 2026, timezone.utc, private)
+            receipts = {}
+            with_receipts, _ = collect({'claude': [root]}, 2026, timezone.utc, receipts=receipts)
         self.assertEqual(public, same_public)
+        self.assertEqual(public, with_receipts)
+        self.assertEqual(receipts['question'], question)
+        self.assertIn('Tengo una idea para un negocio de automatización.', receipts['pitches'])
         self.assertEqual(public['pitchMessages'], 4)
         self.assertEqual(public['pitchSessions'], 1)
         self.assertEqual(public['oddQuestion'], 'unexpected')

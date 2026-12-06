@@ -29,11 +29,11 @@ const cardStyles = [
   ['cover', 'orbit', '#eff957', '#19170f', '#a9b124'],
   ['volume', 'stack', '#243228', '#fbf3de', '#accd8e'],
   ['hours', 'bars', '#302657', '#fff2e4', '#ff9db1'],
-  ['season', 'bars', '#ff9767', '#311b1c', '#d56746'],
+  ['season', 'switch', '#ff9767', '#311b1c', '#ffdca0'],
   ['themes', 'ranking', '#afd0ff', '#161b3a', '#699be3'],
-  ['pitches', 'stack', '#582325', '#ffedc5', '#f19a62'],
-  ['odd', 'orbit', '#f7b7cb', '#442047', '#ba5797'],
-  ['habit', 'loop', '#202029', '#fff5d7', '#fd769c'],
+  ['pitches', 'ticket', '#1e1430', '#ffe1af', '#f89b67'],
+  ['odd', 'question', '#fc6c87', '#25112d', '#ffb1ce'],
+  ['habit', 'receipt', '#f5ecce', '#202029', '#d0af60'],
   ['persona', 'burst', '#c9b4ff', '#21183f', '#966bf5'],
   ['split', 'split', '#252818', '#faf2de', '#eff957'],
 ];
@@ -47,12 +47,17 @@ const personas = {
   business: [t('Serial pitcher', 'Pitcher en serie'), t('Step one: open another deck.', 'Paso uno: abrir otro deck.')],
   automating: [t('Automation fan', 'Fan de automatizar'), t('Doing it twice was one time too many.', 'Hacerlo dos veces ya era demasiado.')],
   writing: [t('Draft whisperer', 'Editor incansable'), t('It just needed one more pass.', 'Solo faltaba una última pasada.')],
-  building: [t('Prototype machine', 'Fábrica de prototipos'), t('It started as a tiny project.', 'Empezó como un proyectito.')],
+  building: [t('The Scope Creep', 'El del «proyectito»'), t('The MVP had an MVP.', 'El MVP terminó con su propio MVP.')],
 };
 const moments = {
-  hypothetical: [t('What if…?', '¿Y si…?'), t('One hypothetical was enough to open a new tab.', 'Una hipótesis bastó para abrir otra pestaña.')],
-  confession: [t('The disclaimer', 'La confesión'), t('The question came with its own warning label.', 'La pregunta venía con su propia advertencia.')],
-  unexpected: [t('Plot twist', 'Giro de trama'), t('An unexpected subject sent the conversation off-script.', 'Un tema inesperado sacó la conversación del guion.')],
+  hypothetical: [t('“Hear me out.”', '«A ver, y si…»'), t('A what-if question worth revisiting.', 'Una pregunta hipotética que vale la pena volver a leer.')],
+  confession: [t('“This sounds weird…”', '«Igual suena raro…»'), t('An actual question that came with a disclaimer.', 'Una pregunta real que venía con advertencia.')],
+  unexpected: [t('Plot twist.', 'Giro de trama.'), t('An actual question with a subject nobody saw coming.', 'Una pregunta real con un tema que nadie vio venir.')],
+};
+const pitchLabels = {
+  education: t('Edtech', 'Edtech'), notes: t('Smarter notes', 'Notas más listas'),
+  sales: t('Sales tools', 'Herramientas de ventas'), agent: t('AI agents', 'Agentes de IA'),
+  content: t('Creator tools', 'Herramientas para creadores'), work: t('Workflow tools', 'Automatización'),
 };
 const habitJokes = {
   retry: t('The first draft was a warm-up.', 'El primer intento era de calentamiento.'),
@@ -74,16 +79,21 @@ function buildCards(s) {
     .format(new Date(Date.UTC(2000, peak(s.months), 1))));
   const peakMonth = Math.max(...s.months);
   const monthsTied = s.months.filter(value => value === peakMonth).length;
+  const quest = s.sideQuest;
+  const questTopics = quest ? quest.slice(0, 2).map(key => themeLabels[key]) : [];
   const themeRanks = top(s.themes).slice(0, 3);
   const [mainTheme, themeCount = 0] = themeRanks[0] || [];
   const [habit, habitCount = 0] = top(s.habits)[0] || [];
+  const retries = s.habits.retry || 0;
+  const pitchSubjects = top(s.pitchTopics || {}).slice(0, 3).map(([key]) => pitchLabels[key]);
+  const catchphrase = retries >= 2 ? 'retry' : habitCount >= 2 ? habit : undefined;
   const context = Object.values(s.chatContext || {});
   const chatThemes = [...new Set(context.flatMap(item => item.themes))].map(key => themeLabels[key]);
   const chatPitch = context.some(item => item.pitch);
   const chatHabit = context.find(item => item.habit)?.habit;
   const chatQuestion = context.find(item => item.oddQuestion)?.oddQuestion;
   const [question, questionDetail] = moments[s.oddQuestion || chatQuestion] || [
-    t('Under wraps', 'En misterio'), t('No unusual question stood out in the available logs.', 'No destacó una pregunta rara en los registros disponibles.'),
+    t('Mystery unsolved', 'Misterio sin resolver'), t('No unusual question stood out in the available logs.', 'No destacó una pregunta rara en los registros disponibles.'),
   ];
   const [persona, personaJoke] = themeCount >= 3 ? personas[mainTheme] : [
     t('In the making', 'En construcción'), t('Your next project might give it a name.', 'Tu siguiente proyecto podría darle nombre.'),
@@ -97,23 +107,23 @@ function buildCards(s) {
   const pending = t('Too early', 'Aún es pronto');
 
   add('cover', t('YEAR IN REVIEW', 'RESUMEN ANUAL'), t('My year with AI', 'Mi año con la IA'), String(s.year),
-    sources.join(' + '), t('The receipts are in.', 'Aquí están los recibos.'));
+    sources.join(' + '), t('You said it was a quick question.', 'Dijiste que era una pregunta rápida.'));
   add('volume', t('THE NUMBERS', 'LOS NÚMEROS'), t('One more message', 'Un mensaje más'), n(s.total),
     t(`text messages across ${n(s.sessions)} sessions`, `mensajes de texto en ${n(s.sessions)} sesiones`),
-    t(`Your busiest day alone had ${n(s.busiestDay)}.`, `Solo en tu día más intenso mandaste ${n(s.busiestDay)}.`));
+    t(`Biggest day: ${n(s.busiestDay)} messages. Best streak: ${n(s.streak)} days.`, `Tu mejor día: ${n(s.busiestDay)} mensajes. Tu mejor racha: ${n(s.streak)} días.`));
   add('hours', t('PEAK HOUR', 'HORA PICO'), t('Clocked in', 'Hora de fichar'), few ? pending : hoursTied > 1 ? t('A tie', 'Empate') : hour,
     few ? t('Five messages unlock your hourly pattern.', 'Con cinco mensajes aparece tu patrón por hora.') :
       hoursTied > 1 ? t(`${hoursTied} hours tied for the most messages`, `${hoursTied} franjas empataron en mensajes`) :
         t(`${n(s.hours[peak(s.hours)])} messages between ${hour} and the next hour`, `${n(s.hours[peak(s.hours)])} mensajes a partir de las ${hour}`),
     t(`${n(night)} messages from midnight to 05:00.`, `${n(night)} mensajes entre medianoche y las 05:00.`),
     {values: s.hours});
-  add('season', t('PEAK MONTH', 'MES MÁS ACTIVO'), t('It was a whole era', 'Tu era más intensa'),
-    few ? pending : monthsTied > 1 ? t('A tie', 'Empate') : month,
-    few ? t('Five messages unlock your monthly pattern.', 'Con cinco mensajes aparece tu patrón por mes.') :
-      monthsTied > 1 ? t(`${monthsTied} months tied at ${n(peakMonth)} messages`, `${monthsTied} meses empataron con ${n(peakMonth)} mensajes`) :
-        t(`${n(peakMonth)} messages in your busiest month`, `${n(peakMonth)} mensajes en tu mes más activo`),
-    t(`${n(s.activeDays)} active days. Longest streak: ${n(s.streak)}.`, `${n(s.activeDays)} días de uso. Racha más larga de ${n(s.streak)}.`),
-    {values: s.months});
+  add('season', t('PLOT TWIST', 'GIRO DE TRAMA'), t('Side quest unlocked', 'Misión secundaria'),
+    quest ? t(`${n(quest[2])} min`, `${n(quest[2])} min`) : t('Stayed on track', 'Sin desvíos'),
+    quest ? t('Between two topic signals in the same session.', 'Entre dos temas detectados en la misma sesión.')
+      : t('No quick topic switch surfaced in the logs.', 'No apareció un cambio rápido de tema en los registros.'),
+    monthsTied === 1 ? t(`Peak month: ${month} (${n(peakMonth)} messages).`, `Mes pico: ${month} (${n(peakMonth)} mensajes).`)
+      : t('One tab, many possibilities.', 'Una pestaña, muchas posibilidades.'),
+    {questTopics});
   add('themes', t('TOP TOPICS', 'TUS TEMAS MÁS COMUNES'), t('On heavy rotation', 'Tu tema en repeat'),
     themeCount ? themeLabels[mainTheme] : t('Still open', 'Por descubrir'),
     themeCount ? t(`${n(themeCount)} messages matched your top topic`, `${n(themeCount)} mensajes sobre tu tema principal`) :
@@ -121,20 +131,23 @@ function buildCards(s) {
     chatThemes.length ? t(`Chat context also surfaced ${chatThemes.slice(0, 3).join(', ')}.`, `El contexto de chat también apunta a ${chatThemes.slice(0, 3).join(', ')}.`) :
       t('A message can match more than one topic.', 'Un mensaje puede coincidir con varios temas.'),
     {ranks: themeRanks.map(([key, count]) => [themeLabels[key], count])});
-  add('pitches', t('THE PITCH ROOM', 'LA SALA DE PITCHES'), t('Hear me out…', 'Tengo una idea…'), n(s.pitchMessages),
-    t(`pitch-like messages in ${n(s.pitchSessions)} sessions`, `mensajes con señales de pitch en ${n(s.pitchSessions)} sesiones`),
+  add('pitches', t('THE IDEA VAULT', 'LA BÓVEDA DE IDEAS'), t('Pitch deck fever', 'Otro pitch más'), n(s.pitchMessages),
+    t(`pitch signals across ${n(s.pitchSessions)} sessions`, `señales de pitch en ${n(s.pitchSessions)} sesiones`),
     chatPitch ? t('Chat context also suggests a pitch.', 'El contexto de chat también sugiere un pitch.') :
-    s.pitchMessages ? t('Some of those ideas already had a deck.', 'Seguro alguna de esas ideas ya tenía deck.') :
-      t('The pitch room was quiet in the available logs.', 'La sala de pitches estuvo tranquila en los registros disponibles.'));
-  add('odd', t('THE WILDCARD', 'LA PREGUNTA MÁS RANDOM'), t('Wait, what?', 'A ver, ¿qué?'), question, questionDetail,
-    !s.oddQuestion && chatQuestion ? t('Pattern from qualitative chat context.', 'Patrón del contexto cualitativo de chat.') :
-      t('Picked by curiosity and humor cues.', 'Detectada por señales de curiosidad o humor.'));
-  add('habit', t('YOUR CATCHPHRASE', 'TU COLETILLA'), t('On repeat', 'En bucle'),
-    habitCount >= 2 ? habitLabels[habit] : chatHabit ? habitLabels[chatHabit] : t('Mixing it up', 'Sin estribillo'),
-    habitCount >= 2 ? t(`×${n(habitCount)} messages with this phrase or a variant`, `×${n(habitCount)} mensajes con esta frase o una variante`) :
+      s.pitchMessages ? t('“Quick idea” was apparently a recurring meeting.', '«Idea rápida» terminó siendo una junta recurrente.') :
+        t('No pitch signals in the available logs.', 'Sin señales de pitch en los registros disponibles.'),
+    {subjects: pitchSubjects});
+  add('odd', t('QUESTION OF THE YEAR', 'PREGUNTA DEL AÑO'),
+    t('Out of pocket', 'Tu pregunta más random'), question, questionDetail,
+    !s.oddQuestion && chatQuestion ? t('A clue from chat context.', 'Una pista del contexto de chat.') :
+      t('That rabbit hole had a basement.', 'Ese agujero de conejo tenía sótano.'));
+  add('habit', t('YOUR REPEAT OFFENSE', 'TU DELITO RECURRENTE'), t('The Receipt', 'El recibo'),
+    catchphrase || chatHabit ? habitLabels[catchphrase || chatHabit] : t('Mixing it up', 'Sin estribillo'),
+    catchphrase ? t(`×${n(s.habits[catchphrase])} messages with this phrase or a variant`, `×${n(s.habits[catchphrase])} mensajes con esta frase o una variante`) :
       chatHabit ? t('A habit suggested by qualitative chat context.', 'Un hábito que sugiere el contexto cualitativo de chat.') :
-      t('None of the tracked phrases showed up twice.', 'Ninguna de las frases que medimos apareció dos veces.'),
-    habitCount >= 2 ? habitJokes[habit] : t('The script is still improvising.', 'El guion sigue improvisando.'));
+        t('None of the tracked phrases showed up twice.', 'Ninguna de las frases que medimos apareció dos veces.'),
+    catchphrase ? habitJokes[catchphrase] : t('The script is still improvising.', 'El guion sigue improvisando.'),
+    {tallies: [[t('PLEASE', 'POR FAVOR'), n(s.habits.please || 0)], [t('THANKS', 'GRACIAS'), n(s.habits.thanks || 0)]]});
   add('persona', t('YOUR BUILDING STYLE', 'TU FORMA DE TRABAJAR'), t('Your AI alter ego', 'Tu alter ego'), persona,
     themeCount >= 3 ? t(`${n(themeCount)} messages hinted at ${themeLabels[mainTheme].toLowerCase()}`,
       `${n(themeCount)} mensajes dieron pistas de ${themeLabels[mainTheme].toLowerCase()}`) :
@@ -156,6 +169,8 @@ let current = 0;
 let busy = false;
 let shareFile;
 let shareIndex;
+let shareRevision = 0;
+const originals = new Map(cards.map(card => [card.id, card.joke]));
 const supportsShare = typeof navigator.share === 'function' && typeof navigator.canShare === 'function';
 function line(ctx, text, x, y, width, size, weight = 800, family = 'system-ui') {
   ctx.font = `${weight} ${size}px ${family}`;
@@ -201,6 +216,45 @@ function drawArt(ctx, card, art, center, height, ink, accent) {
       ctx.rotate(-.35);
       line(ctx, '↻', -118, 90, 236, 230);
     }
+  } else if (art === 'ticket' || art === 'receipt') {
+    ctx.rotate(art === 'ticket' ? -.09 : .075);
+    ctx.fillRect(-485, -230, 970, 460);
+    ctx.fillStyle = '#20192a';
+    const rows = art === 'ticket'
+      ? (card.subjects?.length ? card.subjects : [t('IDEAS', 'IDEAS')]).map((value, i) => [`0${i + 1}`, value])
+      : card.tallies || [];
+    ctx.strokeStyle = '#20192a';
+    ctx.lineWidth = 3;
+    const spacing = Math.min(130, 320 / Math.max(1, rows.length));
+    for (const [i, [key, value]] of rows.entries()) {
+      const y = spacing * (i - (rows.length - 1) / 2);
+      line(ctx, key, -416, y, 380, 52, 800, 'monospace');
+      ctx.textAlign = 'right';
+      line(ctx, value, 416, y, 640, 60, 850);
+      ctx.textAlign = 'left';
+      ctx.setLineDash([9, 12]);
+      ctx.beginPath(); ctx.moveTo(-416, y + 21); ctx.lineTo(416, y + 21); ctx.stroke();
+    }
+  } else if (art === 'switch') {
+    const items = card.questTopics || [];
+    ctx.textAlign = 'center';
+    ctx.rotate(-.10);
+    ctx.fillRect(-495, -205, 990, 130);
+    ctx.fillRect(-495, 75, 990, 130);
+    ctx.fillStyle = ink;
+    line(ctx, items[0] || t('ONE TAB', 'UNA PESTAÑA'), 0, -113, 875, 90, 900);
+    line(ctx, '↳', 0, 56, 300, 145, 900);
+    line(ctx, items[1] || t('STILL HERE', 'SIGUES AQUÍ'), 0, 169, 875, 90, 900);
+  } else if (art === 'question') {
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 185 + i * 33, 105 + i * 24, -.45, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.rotate(-.13);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ink;
+    line(ctx, '?', 0, 166, 560, 470, 950);
   } else if (art === 'bars') {
     const max = Math.max(...card.values);
     const width = 1070 / card.values.length;
@@ -292,6 +346,7 @@ function update() {
   byId('next').disabled = current === cards.length - 1;
   byId('include').checked = included.has(card.id);
   byId('include').disabled = busy;
+  byId('apply-line').disabled = busy;
   byId('steps').querySelectorAll('button').forEach((button, index) => {
     if (index === current) button.setAttribute('aria-current', 'step');
     else button.removeAttribute('aria-current');
@@ -299,9 +354,9 @@ function update() {
   if (supportsShare && shareIndex !== current) {
     shareIndex = current;
     shareFile = undefined;
-    const index = current;
+    const revision = ++shareRevision;
     png(canvas).then(blob => {
-      if (index !== current) return;
+      if (revision !== shareRevision) return;
       const file = new File([blob], `ai-wrapped-${card.id}-story.png`, {type: 'image/png'});
       if (navigator.canShare({files: [file]})) shareFile = file;
       updateShare();
@@ -336,9 +391,44 @@ byId('share-story').addEventListener('click', async () => {
 });
 
 function go(index) {
-  current = Math.max(0, Math.min(cards.length - 1, index));
+  const next = Math.max(0, Math.min(cards.length - 1, index));
+  if (next === current) return;
+  current = next;
   update();
+  showReceipts();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    canvas.getAnimations().forEach(animation => animation.cancel());
+    canvas.animate([{opacity: .38, transform: 'scale(.98)'}, {opacity: 1, transform: 'scale(1)'}],
+      {duration: 210, easing: 'ease-out'});
+  }
 }
+
+function showReceipts() {
+  const card = cards[current];
+  const examples = card.id === 'pitches' ? state.receipts?.pitches
+    : card.id === 'odd' && state.receipts?.question ? [state.receipts.question] : [];
+  const panel = byId('receipts');
+  panel.hidden = !examples?.length;
+  panel.open = false;
+  const items = (examples || []).map(example => {
+    const item = document.createElement('li');
+    item.textContent = example;
+    return item;
+  });
+  byId('receipt-entries').replaceChildren(...items);
+  byId('share-line').value = card.joke === originals.get(card.id) ? '' : card.joke;
+}
+
+byId('apply-line').addEventListener('click', () => {
+  const card = cards[current];
+  const correction = byId('share-line').value.trim().replace(/\s+/g, ' ').slice(0, 88);
+  card.joke = correction || originals.get(card.id);
+  shareIndex = undefined;
+  update();
+  byId('status').textContent = correction
+    ? t('Your line is on the card and will be included in exports.', 'Tu frase aparece en la tarjeta y se incluirá en las descargas.')
+    : t('Restored the original line.', 'Se restauró la frase original.');
+});
 
 function download(blob, name) {
   const url = URL.createObjectURL(blob);
@@ -458,6 +548,10 @@ function webBlob(selection) {
   page.querySelector('#position').textContent = '';
   page.querySelector('#card').removeAttribute('aria-label');
   page.querySelector('#status').textContent = '';
+  page.querySelector('#receipt-entries').replaceChildren();
+  page.querySelector('#receipts').open = false;
+  page.querySelector('#receipts').hidden = true;
+  page.querySelector('#share-line').textContent = '';
   page.querySelector('#coverage').textContent = '';
   page.querySelector('#coverage').hidden = true;
   page.querySelector('#quick-status').textContent = '';
@@ -498,6 +592,10 @@ const copy = {
   intro: state.demo ? t('Explore a fictional year across chat and coding agents. Run the skill locally to make yours.', 'Explora un año ficticio entre chats y sesiones de código del mismo proveedor. Ejecuta la skill en tu equipo para hacer el tuyo.')
     : t('Browse the cards and choose what goes into your export.', 'Explora las tarjetas y elige cuáles quieres compartir.'),
   source: t('Install the skill ↗', 'Instalar la skill ↗'),
+  'receipt-title': t('Open private receipts', 'Abrir recibos privados'),
+  'receipt-note': t('Actual snippets from your history. These stay in this local viewer.', 'Extractos reales de tu historial. Se quedan en este visor local.'),
+  'share-line-label': t('Write a line you’re comfortable sharing', 'Escribe una frase que quieras compartir'),
+  'apply-line': t('Put this line on my card', 'Poner esta frase en mi tarjeta'),
   'copy-prompt': t('Copy prompt for ChatGPT', 'Copiar prompt para ChatGPT'),
   'open-chatgpt': t('Open ChatGPT ↗', 'Abrir ChatGPT ↗'),
   'include-label': t('Include this card in exports', 'Incluir esta tarjeta en las descargas'),
@@ -606,3 +704,4 @@ byId('caption').addEventListener('click', () => {
   text.select();
 });
 update();
+showReceipts();

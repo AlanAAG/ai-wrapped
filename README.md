@@ -46,9 +46,11 @@ To add chat context without an export, paste the [quick context prompt](skills/a
 
 ## The same ten cards every time
 
-Cover, activity, peak hour, peak month, top topics, pitches, unexpected question, catchphrase, alter ego, and agent lineup. Every card keeps its spot, colors, and title. If a pattern is missing, its card says so. Selected downloads keep the original card numbers.
+Cover, activity, peak hour, side quest, top topics, pitches, unexpected question, catchphrase, alter ego, and agent lineup. Every card keeps its spot, colors, and title. If a pattern is missing, its card says so. Selected downloads keep the original card numbers.
 
 ## Share your recap
+
+Open **Private receipts** on the idea and question cards to read short examples pulled from your own messages. They stay in your local viewer. Write and apply a share-safe line if you want to tell that story on the exported card. Use `--private-receipts` if you run the generator directly.
 
 - **Instagram.** Pick a card and tap **Share Story** below it. On supported browsers this opens the system share menu. The download button gives you the 9:16 PNG for Instagram Stories. For several cards at once, use **Selected Stories ZIP**.
 - **LinkedIn.** Keep the cards you want to publish and download **LinkedIn PDF**. Attach it to your post as a document. **Show caption draft** gives you a starting point. [LinkedIn document posts](https://www.linkedin.com/help/linkedin/answer/a519831)

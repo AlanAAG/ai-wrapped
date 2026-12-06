@@ -41,6 +41,8 @@ PITCH = re.compile(
     r"\b(?:business ideas?|startup ideas?|ideas? de (?:negocio|startup)|my startup|mi startup|"
     r"se me ocurri[oó]|tengo una idea|i have an idea|what if we (?:built|launched|sold)|"
     r"y si (?:lanzamos|vendemos|monetizamos)|"
+    r"(?:i(?:['’]m| am) (?:building|working on)|estoy (?:haciendo|construyendo|trabajando en)) "
+    r"(?:an?|una?|my|mi) (?:app|startup|producto|product|platform|plataforma|tool|herramienta|negocio)|"
     r"(?:quiero|me gustar[ií]a|estoy pensando en) (?:hacer|crear|construir|lanzar|montar|empezar|desarrollar) "
     r"(?:un|una|mi|otro|otra) (?:app|aplicaci[oó]n|negocio|startup|producto|servicio|marca|plataforma|skill|herramienta)|"
     r"(?:i want to|i['’]d like to|i['’]m thinking (?:of|about)) (?:build|create|start|launch|make|building|creating|starting|launching) "
@@ -48,10 +50,20 @@ PITCH = re.compile(
 )
 QUESTIONS = re.compile(r"(?:^|(?<=[.!?\n]))\s*([^.!?\n]{6,240}\?)")
 ODD_SIGNALS = {
-    'hypothetical': re.compile(r"\b(what if|y si|imag[ií]nate si|hypothetically|hipot[eé]ticamente)\b", re.I),
-    'confession': re.compile(r"\b(dumb question|stupid question|this may sound weird|pregunta tonta|pregunta est[uú]pida|suena raro)\b", re.I),
-    'unexpected': re.compile(r"\b(meme[s]?|goose|geese|raccoon[s]?|alien[s]?|zombi[e]?[s]?|dinosaurs?|dinosaurios?|mapache[s]?|ardilla[s]?|ganso[s]?|cursed|maldito)\b", re.I),
+    'hypothetical': re.compile(r"\b(what if|y si|imag[ií]nate si|hypothetically|hipot[eé]ticamente|would it be possible|ser[ií]a posible)\b", re.I),
+    'confession': re.compile(r"\b(dumb question|stupid question|this may sound weird|wild idea|random question|pregunta random|pregunta tonta|pregunta est[uú]pida|suena raro)\b", re.I),
+    'unexpected': re.compile(r"\b(meme[s]?|goose|geese|raccoon[s]?|alien[s]?|zombi[e]?[s]?|dinosaurs?|dinosaurios?|mapache[s]?|ardilla[s]?|ganso[s]?|cursed|maldito|ridiculous|absurd[oa]?|weirdest)\b", re.I),
 }
+
+PITCH_TOPICS = {
+    'education': r'\b(students?|teachers?|schools?|learning|tutor\w*|alumn\w*|maestr\w*|educaci[oó]n)\b',
+    'notes': r'\b(notes?|notebook|obsidian|vault|notas?|apuntes|knowledge)\b',
+    'sales': r'\b(sales|leads?|customers?|crm|ventas|clientes?|prospect\w*)\b',
+    'agent': r'\b(agent[s]?|ai assistant|coding assistant|asistente|agente[s]?)\b',
+    'content': r'\b(content|newsletter|social media|contenido|redes sociales|creator[s]?)\b',
+    'work': r'\b(workflow|automati[sz]\w*|integraci[oó]n|reports?|reportes?|procesos?)\b',
+}
+PITCH_TOPICS = {key: re.compile(rule, re.I) for key, rule in PITCH_TOPICS.items()}
 
 WRAPPER = re.compile(
     r'<(system-reminder|environment_context|user-prompt-submit-hook|local-command-stdout|local-command-stderr)\b[^>]*>.*?</\1>',
@@ -94,6 +106,14 @@ def event_time(value, zone):
         return None
 
 
+def pitch_excerpt(text, match):
+    tail = re.split(r'\n|(?<=[.!?])\s', text[match.start():], maxsplit=1)[0]
+    snippet = ' '.join(tail.split())
+    if len(snippet) > 200:
+        snippet = snippet[:200].rsplit(' ', 1)[0] + '…'
+    return snippet
+
+
 def features(text, keep_quote):
     themes = tuple(key for key, rule in THEMES.items() if rule.search(text))
     habits = tuple(key for key, rule in HABITS.items() if rule.search(text))
@@ -106,7 +126,10 @@ def features(text, keep_quote):
         score = sum({'hypothetical': 1, 'confession': 2, 'unexpected': 3}[kind] for kind in hits)
         if candidate is None or score > candidate[0]:
             candidate = (score, hits[-1], question if keep_quote else None)
-    return themes, habits, bool(PITCH.search(text)), candidate
+    pitch = PITCH.search(text)
+    sample = pitch_excerpt(text, pitch) if pitch else ''
+    pitch_topics = tuple(key for key, rule in PITCH_TOPICS.items() if rule.search(sample))
+    return themes, habits, bool(pitch), candidate, pitch_topics, sample if keep_quote else None
 
 
 def read_session(path, agent, year, zone, diagnostics, keep_quote):
@@ -372,7 +395,7 @@ def claudian_session_ids(obsidian_registry):
 
 
 def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat_exports=None, selected='all',
-            codex_home=None, claudian_ids=()):
+            codex_home=None, claudian_ids=(), receipts=None):
     exports = dict(chat_exports or {})
     if chatgpt_export is not None:
         exports['chatgpt'] = [*exports.get('chatgpt', []), chatgpt_export]
@@ -380,12 +403,15 @@ def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat
     days, themes, habits = Counter(), Counter(), Counter()
     sessions, seen, pitching_sessions = set(), set(), set()
     pitches, local_work, claudian, best_moment = 0, 0, 0, None
+    idea_topics, pitch_receipts = Counter(), {}
+    side_quest = None
     for agent, session, entries, originator in source_sessions(
-        roots, year, zone, diagnostics, private_moment is not None, exports, selected, codex_home,
+        roots, year, zone, diagnostics, private_moment is not None or receipts is not None, exports, selected, codex_home,
     ):
         session_key = (agent, session)
         repeated_at = Counter()
-        for stamp, message_id, (labels, phrases, pitch, moment) in entries:
+        previous_topic = None
+        for stamp, message_id, (labels, phrases, pitch, moment, pitch_topics, sample) in entries:
             # Identical wording can be a new message. Fall back to a per-timestamp ordinal.
             repeated_at[stamp] += 1
             key = (agent, message_id) if message_id else (*session_key, stamp, repeated_at[stamp])
@@ -402,9 +428,22 @@ def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat
             days[stamp.date()] += 1
             themes.update(labels)
             habits.update(phrases)
+            if len(labels) != 1:
+                previous_topic = None
+            elif previous_topic:
+                minutes = int((stamp - previous_topic[0]).total_seconds() / 60)
+                if previous_topic[1] != labels[0] and 1 <= minutes <= 45 and (side_quest is None or minutes < side_quest[2]):
+                    side_quest = (previous_topic[1], labels[0], minutes)
+            if len(labels) == 1:
+                previous_topic = (stamp, labels[0])
             if pitch:
                 pitches += 1
                 pitching_sessions.add(session_key)
+                idea_topics.update(pitch_topics)
+                if receipts is not None and sample and len(sample.split()) >= 6:
+                    old = pitch_receipts.get(session_key, '')
+                    if abs(len(sample) - 125) < abs(len(old) - 125):
+                        pitch_receipts[session_key] = sample
             if moment and (best_moment is None or moment[0] > best_moment[0]):
                 best_moment = moment
     previous, streak, best_streak = None, 0, 0
@@ -412,6 +451,18 @@ def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat
         streak = streak + 1 if previous and day - previous == timedelta(days=1) else 1
         best_streak = max(best_streak, streak)
         previous = day
+    if receipts is not None:
+        examples = []
+        words_seen = []
+        for sample in sorted(pitch_receipts.values(), key=lambda line: (abs(len(line) - 125), line.casefold())):
+            words = set(re.findall(r'\w{4,}', sample.casefold()))
+            if not words or any(len(words & seen) / len(words | seen) > 0.62 for seen in words_seen):
+                continue
+            examples.append(sample)
+            words_seen.append(words)
+            if len(examples) == 3:
+                break
+        receipts.update(pitches=examples, question=best_moment[2] if best_moment else None)
     if private_moment is not None and best_moment:
         private_moment.append(best_moment[2])
     return {
@@ -420,6 +471,7 @@ def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat
         'hours': [hour[i] for i in range(24)], 'weekdays': [weekdays[i] for i in range(7)],
         'months': [months[i] for i in range(1, 13)], 'themes': dict(themes), 'habits': dict(habits),
         'pitchMessages': pitches, 'pitchSessions': len(pitching_sessions), 'localWork': local_work, 'claudian': claudian,
+        'pitchTopics': dict(idea_topics), 'sideQuest': side_quest,
         'oddQuestion': best_moment[1] if best_moment else None,
     }, diagnostics
 
@@ -462,7 +514,7 @@ def demo(year, provider='openai'):
         'weekdays': [250,312,294,264,282,234,206],
         'months': [71,83,90,110,114,118,144,168,208,238,343,155],
         'themes': {'debug': 384, 'building': 290, 'design': 210, 'business': 149, 'shipping': 88, 'research': 115},
-        'pitchMessages': 34, 'pitchSessions': 21, 'oddQuestion': 'unexpected',
+        'pitchMessages': 34, 'pitchSessions': 21, 'pitchTopics': {'notes': 15, 'education': 11, 'agent': 7}, 'sideQuest': ['debug', 'business', 3], 'oddQuestion': 'unexpected',
         'habits': {'retry': 43, 'quick': 19, 'thanks': 32, 'please': 26},
     }
 
@@ -498,7 +550,10 @@ def main():
     parser.add_argument('--output', type=Path, help='path to a new HTML file (default: a private temporary folder)')
     parser.add_argument('--private-moments', type=Path, metavar='NEW_TXT_FILE',
                         help='optionally write the selected question verbatim to a separate local text file')
+    parser.add_argument('--private-receipts', action='store_true',
+                        help='show short source excerpts in the local viewer, excluded from exports')
     options = parser.parse_args()
+    receipts = {} if options.private_receipts else None
     private_moment = [] if options.private_moments else None
     selected = options.agent
     exports = {key: [path.expanduser() for path in paths] for key, paths in (
@@ -533,6 +588,11 @@ def main():
     pair = PROVIDERS[provider]
     if options.demo:
         stats = demo(year, provider)
+        receipts = {
+            'question': 'Could a raccoon run a coworking space if it only accepts shiny objects?',
+            'pitches': ['I want to build a tool that names all my untitled notes.',
+                        'What if we built a virtual tutor for people learning during their commute?'],
+        }
     else:
         codex_home = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex').expanduser()
         claude_home = Path(os.environ.get('CLAUDE_CONFIG_DIR') or Path.home() / '.claude').expanduser()
@@ -547,7 +607,7 @@ def main():
             registry = Path.home() / 'Library' / 'Application Support' / 'obsidian' / 'obsidian.json'
             claudian_ids = claudian_session_ids(registry) if local_codex else set()
             stats, diagnostics = collect(roots, year, zone, private_moment, chat_exports=exports, selected=selected,
-                                         codex_home=local_codex, claudian_ids=claudian_ids)
+                                         codex_home=local_codex, claudian_ids=claudian_ids, receipts=receipts)
             stats['chatContext'] = {source: context for source, context in contexts.items()
                                     if source not in stats['agents']}
         except (OSError, BadZipFile, RuntimeError, json.JSONDecodeError, RecursionError):
@@ -570,7 +630,10 @@ def main():
         output = Path(tempfile.mkdtemp(prefix=f'ai-wrapped-{year}-')) / 'index.html'
     try:
         with os.fdopen(os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='utf-8') as handle:
-            handle.write(viewer({'stats': stats, 'sourcePair': pair, 'lang': options.lang, 'demo': options.demo}))
+            state = {'stats': stats, 'sourcePair': pair, 'lang': options.lang, 'demo': options.demo}
+            if receipts:
+                state['receipts'] = receipts
+            handle.write(viewer(state))
     except OSError as error:
         sys.exit(f'Could not create viewer: {error.strerror}. Choose a new filename in an existing directory.')
     print(output)
