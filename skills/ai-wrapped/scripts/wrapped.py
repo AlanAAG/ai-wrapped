@@ -3,11 +3,13 @@
 
 import argparse
 from collections import Counter
+from contextlib import closing
 from datetime import datetime, timedelta
 import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import sys
 import tempfile
 from zipfile import BadZipFile, ZipFile
@@ -110,6 +112,7 @@ def features(text, keep_quote):
 def read_session(path, agent, year, zone, diagnostics, keep_quote):
     session = None
     source_agent = agent
+    originator = None
     primary, fallback = [], []
     mirrored_user_record = False
     generated_session = False
@@ -126,7 +129,8 @@ def read_session(path, agent, year, zone, diagnostics, keep_quote):
                 if agent == 'codex':
                     if kind == 'session_meta':
                         session = payload.get('id') or session
-                        if payload.get('originator') == 'codex_work_desktop':
+                        originator = payload.get('originator')
+                        if originator == 'codex_work_desktop':
                             source_agent = 'chatgpt'
                         origin = payload.get('source')
                         if 'subagent' in dictionary(origin) or origin == 'subagent':
@@ -164,9 +168,9 @@ def read_session(path, agent, year, zone, diagnostics, keep_quote):
     except OSError:
         diagnostics['unreadable_files'] += 1
     if generated_session:
-        return source_agent, None, []
+        return source_agent, None, [], originator
     entries = primary if mirrored_user_record or agent == 'claude' else fallback
-    return source_agent, session if isinstance(session, str) else None, entries
+    return source_agent, session if isinstance(session, str) else None, entries, originator
 
 
 def session_files(roots):
@@ -285,29 +289,99 @@ def read_chat_export(agent, path, year, zone, diagnostics, keep_quote, export_nu
         raise ValueError(f'No {AGENTS[agent]} conversation JSON recognized in import #{export_number}.')
 
 
-def source_sessions(roots, year, zone, diagnostics, keep_quote, chat_exports, selected):
+def read_cached_codex(codex_home, excluded, year, zone, diagnostics, keep_quote, selected):
+    history = codex_home / 'thread_history_1.sqlite'
+    try:
+        state = max(codex_home.glob('state_*.sqlite'), key=lambda path: path.stat().st_mtime, default=None)
+        if state is None or not history.is_file():
+            return
+        with closing(sqlite3.connect(history.resolve().as_uri() + '?mode=ro', uri=True, timeout=1)) as connection:
+            connection.execute('ATTACH DATABASE ? AS catalog', (state.resolve().as_uri() + '?mode=ro',))
+            connection.execute('PRAGMA query_only = ON')
+            rows = connection.execute("""
+                SELECT i.thread_id, i.item_id, i.created_at_ms, i.item_json, t.originator
+                FROM thread_items AS i JOIN catalog.threads AS t ON t.id = i.thread_id
+                WHERE i.item_type = 'userMessage'
+                  AND (t.thread_source IS NULL OR t.thread_source = 'user')
+                  AND t.source IN ('cli', 'vscode')
+                ORDER BY i.thread_id, i.rollout_ordinal
+            """)
+            by_thread = {}
+            for session, message_id, timestamp, item_json, originator in rows:
+                source = 'chatgpt' if originator == 'codex_work_desktop' else 'codex'
+                if session in excluded or selected not in ('all', source):
+                    continue
+                try:
+                    stamp = datetime.fromtimestamp(timestamp / 1000, zone).astimezone(zone)
+                    if stamp.year != year:
+                        continue
+                    text = human_text(dictionary(json.loads(item_json)).get('content'), {'text', 'input_text'})
+                except (ValueError, TypeError, OverflowError, OSError, RecursionError):
+                    diagnostics['unreadable_rows'] += 1
+                    continue
+                if text:
+                    entries = by_thread.setdefault((source, session, originator), [])
+                    # The desktop projection can reuse an item ID in another thread.
+                    entries.append((stamp, f'cache:{session}:{message_id}', features(text, keep_quote)))
+        for (source, session, originator), entries in by_thread.items():
+            diagnostics['recovered_sessions'] += 1
+            yield source, session, entries, originator
+    except (OSError, sqlite3.Error):
+        diagnostics['unreadable_history'] += 1
+
+
+def source_sessions(roots, year, zone, diagnostics, keep_quote, chat_exports, selected, codex_home):
+    seen_rollouts = set()
     for agent, directories in roots.items():
         for path in session_files(directories):
             diagnostics['files'] += 1
-            source, session, entries = read_session(path, agent, year, zone, diagnostics, keep_quote)
+            source, session, entries, originator = read_session(path, agent, year, zone, diagnostics, keep_quote)
+            if agent == 'codex' and session and entries:
+                seen_rollouts.add(session)
             if selected in ('all', source):
-                yield source, session or path.name, entries, source == 'chatgpt'
+                yield source, session or path.name, entries, originator
+    if codex_home:
+        yield from read_cached_codex(codex_home, seen_rollouts, year, zone, diagnostics, keep_quote, selected)
     for agent, paths in chat_exports.items():
         for number, path in enumerate(paths, start=1):
             for source, session, entries in read_chat_export(agent, path, year, zone, diagnostics, keep_quote, number):
-                yield source, session, entries, False
+                yield source, session, entries, None
 
 
-def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat_exports=None, selected='all'):
+def claudian_session_ids(obsidian_registry):
+    try:
+        registry = dictionary(json.loads(obsidian_registry.read_text(encoding='utf-8')))
+    except (OSError, ValueError, RecursionError):
+        return set()
+    sessions = set()
+    for vault in dictionary(registry.get('vaults')).values():
+        path = dictionary(vault).get('path')
+        if not isinstance(path, str):
+            continue
+        for file in (Path(path) / '.claudian' / 'sessions').rglob('*.json'):
+            try:
+                entry = dictionary(json.loads(file.read_text(encoding='utf-8')))
+            except (OSError, ValueError, RecursionError):
+                continue
+            if entry.get('providerId') != 'codex':
+                continue
+            session = dictionary(entry.get('providerState')).get('threadId') or entry.get('sessionId')
+            if isinstance(session, str) and session:
+                sessions.add(session)
+    return sessions
+
+
+def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat_exports=None, selected='all',
+            codex_home=None, claudian_ids=()):
     exports = dict(chat_exports or {})
     if chatgpt_export is not None:
         exports['chatgpt'] = [*exports.get('chatgpt', []), chatgpt_export]
     diagnostics, counts, hour, weekdays, months = (Counter() for _ in range(5))
     days, themes, habits = Counter(), Counter(), Counter()
     sessions, seen, pitching_sessions = set(), set(), set()
-    pitches, local_work, best_moment = 0, 0, None
-    for agent, session, entries, is_local_work in source_sessions(
-        roots, year, zone, diagnostics, private_moment is not None, exports, selected,
+    pitches, local_work, claudian, best_moment = 0, 0, 0, None
+    for agent, session, entries, originator in source_sessions(
+        roots, year, zone, diagnostics, private_moment is not None, exports, selected, codex_home,
     ):
         session_key = (agent, session)
         repeated_at = Counter()
@@ -320,7 +394,8 @@ def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat
             seen.add(key)
             sessions.add(session_key)
             counts[agent] += 1
-            local_work += is_local_work
+            local_work += originator == 'codex_work_desktop'
+            claudian += agent == 'codex' and (originator == 'claudian' or session in claudian_ids)
             hour[stamp.hour] += 1
             weekdays[stamp.weekday()] += 1
             months[stamp.month] += 1
@@ -344,7 +419,7 @@ def collect(roots, year, zone, private_moment=None, chatgpt_export=None, *, chat
         'activeDays': len(days), 'streak': best_streak, 'busiestDay': max(days.values(), default=0),
         'hours': [hour[i] for i in range(24)], 'weekdays': [weekdays[i] for i in range(7)],
         'months': [months[i] for i in range(1, 13)], 'themes': dict(themes), 'habits': dict(habits),
-        'pitchMessages': pitches, 'pitchSessions': len(pitching_sessions), 'localWork': local_work,
+        'pitchMessages': pitches, 'pitchSessions': len(pitching_sessions), 'localWork': local_work, 'claudian': claudian,
         'oddQuestion': best_moment[1] if best_moment else None,
     }, diagnostics
 
@@ -468,7 +543,11 @@ def main():
         roots = {key: directories for key, directories in defaults.items()
                  if key in pair and selected in ('all', key, 'chatgpt')}
         try:
-            stats, diagnostics = collect(roots, year, zone, private_moment, chat_exports=exports, selected=selected)
+            local_codex = codex_home if 'codex' in roots and not options.codex_dir else None
+            registry = Path.home() / 'Library' / 'Application Support' / 'obsidian' / 'obsidian.json'
+            claudian_ids = claudian_session_ids(registry) if local_codex else set()
+            stats, diagnostics = collect(roots, year, zone, private_moment, chat_exports=exports, selected=selected,
+                                         codex_home=local_codex, claudian_ids=claudian_ids)
             stats['chatContext'] = {source: context for source, context in contexts.items()
                                     if source not in stats['agents']}
         except (OSError, BadZipFile, RuntimeError, json.JSONDecodeError, RecursionError):
@@ -479,7 +558,9 @@ def main():
               f"Unreadable logs: {diagnostics['unreadable_files']:,}. Skipped malformed rows: {diagnostics['unreadable_rows']:,}.",
               file=sys.stderr)
         print('Counted sources: ' + (', '.join(AGENTS[key] for key in stats['agents']) or 'none') + '. '
-              f"Local ChatGPT Work messages: {stats['localWork']:,}. "
+              f"Local ChatGPT Work messages: {stats['localWork']:,}. Claudian messages: {stats['claudian']:,}. "
+              f"Recovered local history sessions: {diagnostics['recovered_sessions']:,}. "
+              f"Unreadable history databases: {diagnostics['unreadable_history']:,}. "
               'Qualitative sources: ' + (', '.join(AGENTS[key] for key in stats['chatContext']) or 'none') + '.', file=sys.stderr)
         if not stats['total']:
             sys.exit(f'No recognized text messages for {year}. Check --year / --agent, set a log directory, or try --demo.')

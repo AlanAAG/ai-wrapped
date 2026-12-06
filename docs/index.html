@@ -652,8 +652,13 @@ if (state.stats) {
   const details = (state.sourcePair || Object.keys(counts)).map(key => {
     const status = counts[key] ? n(counts[key]) :
       contexts[key] ? t('context only', 'solo contexto') : t('no messages counted', 'sin mensajes contabilizados');
-    const breakdown = key === 'chatgpt' && workCount && chatLabel !== 'ChatGPT Work'
-      ? t(` (${n(workCount)} local Work)`, ` (${n(workCount)} de Work local)`) : '';
+    let breakdown = '';
+    if (key === 'chatgpt' && workCount && chatLabel !== 'ChatGPT Work') {
+      breakdown = t(` (${n(workCount)} local Work)`, ` (${n(workCount)} de Work local)`);
+    }
+    if (key === 'codex' && state.stats.claudian) {
+      breakdown = t(` (${n(state.stats.claudian)} via Claudian)`, ` (${n(state.stats.claudian)} desde Claudian)`);
+    }
     return `${labels[key]} · ${status}${breakdown}`;
   });
   byId('coverage').textContent = details.join(' | ');

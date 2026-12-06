@@ -1,6 +1,7 @@
 from datetime import timezone, timedelta
 import json
 import re
+import sqlite3
 import subprocess
 from pathlib import Path
 import sys
@@ -193,6 +194,38 @@ class WrappedTests(unittest.TestCase):
             self.assertEqual(merged['chatContext']['claude-chat']['themes'], ['business'])
             self.assertTrue(merged['chatContext']['claude-chat']['pitch'])
             self.assertNotIn('PRIVATE_PROJECT', quick_html)
+
+    def test_recovers_desktop_history_with_thread_scoped_item_ids(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_log(root / 'sessions/present.jsonl', codex('session_meta', {'id': 'present'}),
+                      codex('event_msg', {'type': 'user_message', 'message': 'Review this'}, '2026-01-01T12:00:00Z'))
+            with sqlite3.connect(root / 'state_5.sqlite') as catalog:
+                catalog.execute('CREATE TABLE threads (id, originator, thread_source, source)')
+                catalog.executemany('INSERT INTO threads VALUES (?, ?, ?, ?)', [
+                    ('present', None, 'user', 'vscode'), ('old-one', None, None, 'vscode'),
+                    ('old-two', 'claudian', 'user', 'vscode'), ('work', 'codex_work_desktop', 'user', 'vscode'),
+                    ('guardian', 'codex_work_desktop', 'guardian_review', 'vscode'),
+                ])
+            items = root / 'thread_history_1.sqlite'
+            with sqlite3.connect(items) as history:
+                history.execute('CREATE TABLE thread_items (thread_id, item_id, created_at_ms, item_json, item_type, rollout_ordinal)')
+                history.executemany('INSERT INTO thread_items VALUES (?, ?, ?, ?, ?, ?)', [
+                    (thread, 'reused-id', 1767321000000, json.dumps({'content': [{'type': 'text', 'text': message}]}), 'userMessage', 0)
+                    for thread, message in [('present', 'Duplicate'), ('old-one', 'Fix a bug ' + SECRET),
+                                            ('old-two', 'Please review'), ('work', 'Write a post'), ('guardian', 'ignored')]
+                ])
+            original = items.read_bytes()
+            stats, diagnostics = collect({'codex': [root / 'sessions']}, 2026, timezone.utc, codex_home=root,
+                                         claudian_ids={'old-one'})
+            self.assertEqual(items.read_bytes(), original)
+        self.assertEqual(stats['agents'], {'codex': 3, 'chatgpt': 1})
+        self.assertEqual(stats['claudian'], 2)
+        self.assertEqual(stats['localWork'], 1)
+        self.assertEqual(diagnostics['recovered_sessions'], 3)
+        html = viewer({'stats': stats, 'lang': 'en', 'demo': False})
+        self.assertNotIn('PRIVATE_PROJECT', html)
+        self.assertNotIn('old-one', html)
 
     def test_demo_distribution_matches_total(self):
         stats = demo(2026)

@@ -56,7 +56,7 @@ Cover, activity, peak hour, peak month, top topics, pitches, unexpected question
 
 ## What it reads
 
-The skill counts recognized text messages from the included coding logs and chat exports for the selected year. Your local viewer and exports contain aggregate stats and fixed labels. The generator runs on your device with no API calls or telemetry. Theme categories, pitch detection, and the alter ego use keyword heuristics. A pitch count measures matching messages and sessions.
+The skill counts recognized text messages from the included coding logs and chat exports for the selected year. Codex and local ChatGPT Work can also recover messages from the desktop history database, read-only, when the original transcript is missing. On macOS, the viewer shows how many Codex messages came through Obsidian’s Claudian plugin. Your local viewer and exports contain aggregate stats and fixed labels. The generator runs on your device with no API calls or telemetry. Theme categories, pitch detection, and the alter ego use keyword heuristics. A pitch count measures matching messages and sessions.
 
 The ChatGPT prompt works within ChatGPT and uses only the context that chat can reference. Its recap is qualitative. Your exact usage totals require a data source that can be counted.
 
