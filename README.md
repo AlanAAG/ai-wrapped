@@ -24,9 +24,15 @@ Open a new local session and type `/ai-wrapped`.
 
 Already have this repository on your machine? Run `bash install.sh both` from its folder. On Mac or Linux you can also install just one with `bash install.sh codex` or `bash install.sh claude`.
 
+## Run it once
+
+Say **“Make my AI Wrapped.”** The skill comes back with the recap in the same turn. On Codex and Claude Code it looks for readable local history. In a supported ChatGPT or Claude chat it uses the conversation context it can access. That edition keeps the same eleven cards and share tools, with clear gaps where message counts or hours are unavailable.
+
+To use it in chat, upload a ZIP containing the `skills/ai-wrapped` folder where custom skills are supported. [Skills in ChatGPT](https://help.openai.com/en/articles/20001066-skills-in-chatgpt) · [Skills in Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude)
+
 ## Try it without installing
 
-- **ChatGPT.** [Copy the quick prompt](skills/ai-wrapped/assets/chatgpt-prompt.txt) into a regular chat. It makes a qualitative recap using the context available there and gives you a Story to screenshot. [How ChatGPT memory works](https://help.openai.com/en/articles/8590148-memory-in-chatgpt)
+- **ChatGPT or Claude.** [Copy the quick prompt](skills/ai-wrapped/assets/chatgpt-prompt.txt) into a regular chat. It makes a qualitative recap using the context available there and gives you a Story to screenshot. [How ChatGPT memory works](https://help.openai.com/en/articles/8590148-memory-in-chatgpt)
 - **Demo.** Open [the demo HTML](docs/index.html) in your browser to see a fictional recap and try the downloads.
 
 ## Use chat and code together
@@ -42,7 +48,7 @@ python3 skills/ai-wrapped/scripts/wrapped.py --provider anthropic --claude-expor
 
 Each import accepts a ZIP, a conversations JSON file, or an extracted folder. Repeat the flag for split exports from the same account. [ChatGPT export help](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data) · [Claude export help](https://support.claude.com/en/articles/9450526-export-your-claude-data)
 
-To add chat context without an export, paste the [quick context prompt](skills/ai-wrapped/assets/chat-context-prompt.txt) in ChatGPT or Claude, then give its JSON response to the installed skill. The chat cues may supplement topics, pitches, habits, and the wildcard card. The activity totals and streak use actual messages from the logs and any imports.
+To add context from a different chat manually, paste the [quick context prompt](skills/ai-wrapped/assets/chat-context-prompt.txt) in ChatGPT or Claude, then give its JSON response to the installed skill. The chat cues may supplement topics, pitches, habits, and the wildcard card. The activity totals and streak use actual messages from the logs and any imports.
 
 ## The same eleven cards every time
 

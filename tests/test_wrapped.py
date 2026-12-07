@@ -233,6 +233,31 @@ class WrappedTests(unittest.TestCase):
         self.assertNotIn('PRIVATE_PROJECT', html)
         self.assertNotIn('old-one', html)
 
+    def test_empty_history_can_render_a_context_deck_without_inventing_counts(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            context = root / 'context.json'
+            output = root / 'wrapped.html'
+            context.write_text(json.dumps({
+                'themes': {'headline': 'Making things', 'detail': 'You kept coming back to small prototypes.',
+                           'punchline': 'The side project started having side projects.'},
+            }), encoding='utf-8')
+            base = [sys.executable, str(Path(sys.path[0]) / 'wrapped.py'),
+                    '--context-deck', str(context), '--provider', 'anthropic', '--year', '2026']
+            result = subprocess.run(base + ['--output', str(output)], text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            state = json.loads(re.search(r'id="wrapped-state">(.*?)</script>', output.read_text())[1])
+            self.assertTrue(state['contextBased'])
+            self.assertNotIn('stats', state)
+            self.assertEqual(len(state['cards']), 11)
+            self.assertEqual(state['cards'][1]['metric'], 'No count')
+            self.assertEqual(state['cards'][4]['metric'], 'Making things')
+            self.assertEqual(state['cards'][-1]['nextYear'], '2027')
+            context.write_text(json.dumps({'unknown': {'headline': 'No thanks'}}), encoding='utf-8')
+            bad = subprocess.run(base + ['--output', str(root / 'bad.html')], text=True, capture_output=True)
+            self.assertNotEqual(bad.returncode, 0)
+            self.assertIn('Unknown card', bad.stderr)
+
     def test_demo_distribution_matches_total(self):
         stats = demo(2026)
         for key in ('hours', 'weekdays', 'months'):

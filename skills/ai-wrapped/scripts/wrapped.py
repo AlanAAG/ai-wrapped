@@ -521,6 +521,62 @@ def demo(year, provider='openai'):
     }
 
 
+CONTEXT_SLOTS = {
+    'cover': ('My year with AI', 'Mi año con la IA'),
+    'volume': ('One more message', 'Un mensaje más'),
+    'hours': ('Clocked in', 'Hora de fichar'),
+    'season': ('Plot Twist', 'Giro de trama'),
+    'themes': ('On heavy rotation', 'Tu tema en repeat'),
+    'pitches': ('Pitch deck fever', 'Otro pitch más'),
+    'odd': ('You asked what?', '¿Preguntaste qué?'),
+    'habit': ('The Receipt', 'El recibo'),
+    'persona': ('Your AI alter ego', 'Tu alter ego'),
+    'split': ('Your AI lineup', 'Tu equipo de IA'),
+    'next-year': ('Your {year} move', 'Tu jugada para {year}'),
+}
+
+
+def load_context_deck(path, year, lang, provider):
+    try:
+        data = json.loads(path.read_text(encoding='utf-8-sig'))
+    except (OSError, ValueError, RecursionError):
+        raise ValueError('Could not read the context deck JSON.') from None
+    if not isinstance(data, dict):
+        raise ValueError('Context deck must be an object keyed by card ID.')
+    if data.keys() - CONTEXT_SLOTS.keys():
+        raise ValueError('Unknown card in the context deck.')
+    language = int(lang == 'es')
+    cards = []
+    for slot, titles in CONTEXT_SLOTS.items():
+        fields = data.get(slot, {})
+        limits = {'headline': 48, 'detail': 120, 'punchline': 88}
+        if not isinstance(fields, dict) or fields.keys() - limits.keys():
+            raise ValueError(f'Invalid fields for card {slot}.')
+        copy = {}
+        for field, value in fields.items():
+            if not isinstance(value, str) or len(value) > limits[field]:
+                raise ValueError(f'Invalid text for {slot}.{field}.')
+            copy[field] = ' '.join(value.split())
+        metric = copy.get('headline') or ('No clear pick', 'Sin favorito claro')[language]
+        detail = copy.get('detail') or ('Nothing clear enough to call out here.', 'Nada suficientemente claro para destacar.')[language]
+        if slot == 'cover':
+            metric = str(year)
+            detail = ('ChatGPT', 'Claude')[provider == 'anthropic']
+        elif slot in ('volume', 'hours'):
+            metric = ('No count', 'Sin conteo')[language] if slot == 'volume' else ('Off the clock', 'Sin horario')[language]
+            detail = ('This recap uses chat context instead of a message log.',
+                      'Este resumen usa el contexto del chat.')[language]
+        card = {
+            'id': slot, 'tag': ('FROM AVAILABLE CHAT CONTEXT', 'DEL CONTEXTO DISPONIBLE')[language],
+            'title': titles[language].format(year=year + 1), 'metric': metric,
+            'detail': detail, 'joke': copy.get('punchline', ''),
+        }
+        if slot == 'next-year':
+            card['nextYear'] = str(year + 1)
+        cards.append(card)
+    return cards
+
+
 def viewer(state):
     template = (ASSETS / 'viewer.html').read_text(encoding='utf-8')
     style = (ASSETS / 'viewer.css').read_text(encoding='utf-8')
@@ -544,6 +600,8 @@ def main():
                         help='add a Claude Chat export (repeat for multiple ZIPs, JSONs or folders)')
     parser.add_argument('--chat-context', type=Path, action='append', metavar='JSON_FILE', default=[],
                         help='add quick chat context as qualitative evidence without using it for activity counts')
+    parser.add_argument('--context-deck', type=Path, metavar='JSON_FILE',
+                        help='render a share-safe recap from available chat context without scanning local history')
     parser.add_argument('--lang', choices=('en', 'es'), default='en')
     parser.add_argument('--timezone', help='IANA timezone, e.g. Asia/Shanghai (default: system local)')
     parser.add_argument('--codex-dir', type=Path, help='override the Codex session directory')
@@ -557,6 +615,7 @@ def main():
     options = parser.parse_args()
     receipts = {} if options.private_receipts else None
     private_moment = [] if options.private_moments else None
+    context_cards = None
     selected = options.agent
     exports = {key: [path.expanduser() for path in paths] for key, paths in (
         ('chatgpt', options.chatgpt_export), ('claude-chat', options.claude_export),
@@ -567,8 +626,10 @@ def main():
         parser.error('select your provider pair to combine coding logs and chat exports')
     if options.chat_context and selected != 'all':
         parser.error('use --agent all with --chat-context')
-    if options.demo and (exports or options.chat_context or options.private_moments):
+    if options.demo and (exports or options.chat_context or options.context_deck or options.private_moments):
         parser.error('--demo uses only fictional data')
+    if options.context_deck and (exports or options.chat_context or selected != 'all' or options.private_moments or options.private_receipts):
+        parser.error('--context-deck is a context-only recap')
     try:
         zone = ZoneInfo(options.timezone) if options.timezone else None
     except (ZoneInfoNotFoundError, ValueError):
@@ -588,7 +649,13 @@ def main():
         parser.error('use one provider per recap: ChatGPT and Codex, or Claude Chat and Claude Code')
     provider = options.provider or candidates[0]
     pair = PROVIDERS[provider]
-    if options.demo:
+    if options.context_deck:
+        try:
+            context_cards = load_context_deck(options.context_deck.expanduser(), year, options.lang, provider)
+        except ValueError as error:
+            parser.error(str(error))
+        print('Coverage: available chat context. No message totals or activity times.', file=sys.stderr)
+    elif options.demo:
         stats = demo(year, provider)
         receipts = {
             'question': 'Could a raccoon run a coworking space if it only accepts shiny objects?',
@@ -632,7 +699,10 @@ def main():
         output = Path(tempfile.mkdtemp(prefix=f'ai-wrapped-{year}-')) / 'index.html'
     try:
         with os.fdopen(os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='utf-8') as handle:
-            state = {'stats': stats, 'sourcePair': pair, 'lang': options.lang, 'demo': options.demo}
+            if context_cards is not None:
+                state = {'cards': context_cards, 'year': year, 'lang': options.lang, 'contextBased': True}
+            else:
+                state = {'stats': stats, 'sourcePair': pair, 'lang': options.lang, 'demo': options.demo}
             if receipts:
                 state['receipts'] = receipts
             handle.write(viewer(state))

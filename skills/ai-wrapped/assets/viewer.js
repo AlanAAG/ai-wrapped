@@ -413,7 +413,10 @@ function render(target, card, height = 1920) {
   ctx.textAlign = 'left';
   line(ctx, card.tag, 80, story ? 344 : 232, 920, 43, 730, 'monospace');
   line(ctx, card.title, 80, story ? 455 : 320, 920, story ? 104 : 88);
-  drawArt(ctx, card, art, story ? 835 : 560, story ? 465 : 345, ink, accent);
+  const chartMissing = (art === 'bars' && !card.values) || (art === 'split' && typeof card.ratio !== 'number') ||
+    (art === 'receipt' && !card.tallies) || (art === 'ranking' && !card.ranks && !card.values) ||
+    (art === 'switch' && !card.questTopics);
+  drawArt(ctx, card, chartMissing ? 'orbit' : art, story ? 835 : 560, story ? 465 : 345, ink, accent);
   line(ctx, card.metric, 73, story ? 1313 : 955, 934, /^[×0-9]/.test(card.metric) ? (story ? 254 : 187) : 143, 900);
   wrap(ctx, card.detail, 80, story ? 1430 : 1048, 920, 49, 690, 60);
   const footer = story ? 1580 : 1180;
@@ -636,7 +639,7 @@ function dataUrlBytes(dataUrl) {
 function webBlob(selection) {
   // Clone the offline viewer and discard its original data and runtime UI.
   const page = document.documentElement.cloneNode(true);
-  const safeState = {lang: state.lang, year: state.year || state.stats.year, demo: state.demo, cards: selection, shared: true};
+  const safeState = {lang: state.lang, year: state.year || state.stats.year, demo: state.demo, cards: selection, shared: true, contextBased: Boolean(state.contextBased)};
   page.querySelector('#wrapped-state').textContent = JSON.stringify(safeState).replace(/</g, '\\u003c');
   page.querySelector('#steps').replaceChildren();
   page.querySelector('#position').textContent = '';
@@ -681,7 +684,7 @@ async function runExport(action) {
 }
 
 const copy = {
-  edition: state.demo ? t('SYNTHETIC DEMO', 'DEMO CON DATOS FICTICIOS') : state.shared ? t('SHARED RECAP', 'RESUMEN COMPARTIDO') : t('LOCAL RECAP', 'RESUMEN LOCAL'),
+  edition: state.contextBased ? t('CHAT CONTEXT RECAP', 'RESUMEN DEL CONTEXTO DEL CHAT') : state.demo ? t('SYNTHETIC DEMO', 'DEMO CON DATOS FICTICIOS') : state.shared ? t('SHARED RECAP', 'RESUMEN COMPARTIDO') : t('LOCAL RECAP', 'RESUMEN LOCAL'),
   heading: state.demo ? t('Your year, in prompts.', 'Tu año en mensajes.') : t('Your year with AI.', 'Un año de hablar con la IA.'),
   intro: state.demo ? t('Explore a fictional year across chat and coding agents. Run the skill locally to make yours.', 'Explora un año ficticio entre chats y sesiones de código del mismo proveedor. Ejecuta la skill en tu equipo para hacer el tuyo.')
     : t('Flip through your year. Share the cards you like.', 'Explora las tarjetas y elige cuáles quieres compartir.'),
@@ -698,7 +701,9 @@ const copy = {
   pdf: t('LinkedIn PDF', 'PDF de LinkedIn'),
   web: t('Web page HTML', 'Página web HTML'),
   caption: t('Show caption draft', 'Ver texto para el post'),
-  privacy: t('Exports contain only the selected cards or the current PNG. Counts come from the chats we could read. Topics are best guesses.',
+  privacy: state.contextBased
+    ? t('Based on the chat context available to this AI. Choose which cards to share.', 'Basado en el contexto disponible para esta IA. Elige qué tarjetas compartir.')
+    : t('Exports contain only the selected cards or the current PNG. Counts come from the chats we could read. Topics are best guesses.',
     'Cada descarga contiene las tarjetas seleccionadas o el PNG actual. Contamos los chats que pudimos leer. Los temas son aproximados.'),
 };
 
