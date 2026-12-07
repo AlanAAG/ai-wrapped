@@ -143,7 +143,7 @@ textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px s
     <p id="privacy" class="fine-print"></p>
   </aside>
 </main>
-<script type="application/json" id="wrapped-state">{"stats": {"year": 2026, "total": 1842, "agents": {"chatgpt": 1074, "codex": 768}, "sessions": 267, "activeDays": 142, "streak": 11, "busiestDay": 91, "medianActiveDay": 10, "hours": [56, 40, 28, 19, 9, 5, 6, 11, 18, 35, 52, 105, 94, 72, 82, 105, 133, 97, 106, 118, 136, 145, 289, 81], "weekdays": [250, 312, 294, 264, 282, 234, 206], "months": [71, 83, 90, 110, 114, 118, 144, 168, 208, 238, 343, 155], "themes": {"debug": 384, "building": 290, "design": 210, "business": 149, "shipping": 88, "research": 115}, "pitchMessages": 34, "pitchSessions": 21, "pitchTopics": {"notes": 15, "education": 11, "agent": 7}, "sideQuest": ["debug", "business", 3], "oddQuestion": "unexpected", "habits": {"retry": 43, "quick": 19, "thanks": 32, "please": 26}}, "sourcePair": ["chatgpt", "codex"], "lang": "es", "demo": true, "receipts": {"question": "Could a raccoon run a coworking space if it only accepts shiny objects?", "pitches": ["I want to build a tool that names all my untitled notes.", "What if we built a virtual tutor for people learning during their commute?"]}, "quickPrompt": "Make my AI Wrapped for this year using this conversation and any relevant memories or past-chat context you actually have. Do it now. Reply in my usual language if you know it.\n\nUse these 11 short cards, always in this order. Keep the card titles consistent and translate them into my language.\n1. My year with AI (cover)\n2. One more message (activity)\n3. Clocked in (peak hour)\n4. Side quest unlocked (a real change of topic)\n5. On heavy rotation (most common topics)\n6. Hear me out (ideas and pitches)\n7. Out of pocket (an unexpected question)\n8. The Receipt (a recurring phrase or habit)\n9. Your AI alter ego (a playful profile)\n10. Your AI lineup (assistants I used)\n11. Your next-year move (one practical recommendation tied to patterns you can support)\n\nUse specific clues and a friendly joke when the evidence supports them. If a card needs activity data you don't have, keep its title and say what you can confirm in one short line. Finish in this reply even if some cards have limited evidence.\n\nLabel it \u201cBased on available context.\u201d Use only this year's context when you can date it. Skip uncertain claims about timing or frequency. Never invent a quote, count, project, or date, and never imply you reviewed my whole account. Keep names, raw messages, links, and sensitive details out of anything shareable.\n\nFinish with one standalone 9:16 Story card worth screenshotting. Use Canvas or a downloadable visual if you can create one in this chat; otherwise give me a compact, screenshot-ready text card. Keep the preview and the share card in this same reply."}</script>
+<script type="application/json" id="wrapped-state">{"stats": {"year": 2026, "total": 1842, "agents": {"chatgpt": 1074, "codex": 768}, "sessions": 267, "activeDays": 142, "streak": 11, "busiestDay": 91, "medianActiveDay": 10, "hours": [56, 40, 28, 19, 9, 5, 6, 11, 18, 35, 52, 105, 94, 72, 82, 105, 133, 97, 106, 118, 136, 145, 289, 81], "weekdays": [250, 312, 294, 264, 282, 234, 206], "months": [71, 83, 90, 110, 114, 118, 144, 168, 208, 238, 343, 155], "themes": {"debug": 384, "building": 290, "design": 210, "business": 149, "shipping": 88, "research": 115}, "pitchMessages": 34, "pitchSessions": 21, "pitchTopics": {"notes": 15, "education": 11, "agent": 7}, "sideQuest": ["debug", "business", 3], "oddQuestion": "unexpected", "habits": {"retry": 43, "quick": 19, "thanks": 32, "please": 26}}, "sourcePair": ["chatgpt", "codex"], "lang": "es", "demo": true, "receipts": {"question": "Could a raccoon run a coworking space if it only accepts shiny objects?", "pitches": ["I want to build a tool that names all my untitled notes.", "What if we built a virtual tutor for people learning during their commute?"]}, "quickPrompt": "Make my AI Wrapped for this year using this conversation and any relevant memories or past-chat context you actually have. Do it now. Reply in my usual language if you know it.\n\nUse these 11 short cards, always in this order. Keep the card titles consistent and translate them into my language.\n1. My year with AI (cover)\n2. One more message (activity)\n3. Clocked in (peak hour)\n4. Plot Twist (show the before and after of a real change of topic)\n5. On heavy rotation (most common topics)\n6. Hear me out (ideas and pitches)\n7. You asked what? (an unexpected question, with a clear reveal)\n8. The Receipt (a recurring phrase or habit)\n9. Your AI alter ego (a playful profile)\n10. Your AI lineup (assistants I used)\n11. Your next-year move (one practical recommendation tied to patterns you can support)\n\nUse specific clues and a friendly joke when the evidence supports them. If a card needs activity data you don't have, keep its title and say what you can confirm in one short line. Finish in this reply even if some cards have limited evidence.\n\nLabel it \u201cBased on available context.\u201d Use only this year's context when you can date it. Skip uncertain claims about timing or frequency. Never invent a quote, count, project, or date, and never imply you reviewed my whole account. Keep names, raw messages, links, and sensitive details out of anything shareable.\n\nFinish with one standalone 9:16 Story card worth screenshotting. Use Canvas or a downloadable visual if you can create one in this chat; otherwise give me a compact, screenshot-ready text card. Keep the preview and the share card in this same reply."}</script>
 <script>(() => {
 'use strict';
 
@@ -158,9 +158,9 @@ const workCount = state.stats?.localWork || 0;
 const chatLabel = workCount && workCount === state.stats.agents.chatgpt ? 'ChatGPT Work' : 'ChatGPT';
 const labels = {codex: 'Codex', claude: 'Claude Code', chatgpt: chatLabel, 'claude-chat': 'Claude Chat'};
 const themeLabels = {
-  debug: t('Debugging', 'Depuración'), design: t('Design', 'Diseño'), research: t('Research', 'Investigación'),
-  shipping: t('Shipping', 'Publicación'), building: t('Building', 'Construcción'),
-  business: t('Business', 'Negocios'), automating: t('Automation', 'Automatización'), writing: t('Writing', 'Escritura'),
+  debug: t('Fixing bugs', 'Arreglar bugs'), design: t('Design', 'Diseño'), research: t('Research', 'Investigación'),
+  shipping: t('Publishing', 'Publicar'), building: t('Building things', 'Crear cosas'),
+  business: t('Business', 'Negocios'), automating: t('Automating tasks', 'Automatizar tareas'), writing: t('Writing', 'Escritura'),
 };
 const habitLabels = {
   retry: t('Try again', 'Otra vez'), quick: t('Quick question', 'Pregunta rápida'),
@@ -188,19 +188,19 @@ const cardStyles = [
 const cardOrder = cardStyles.map(([id]) => id);
 
 const personas = {
-  debug: [t('Bug detective', 'Detective de bugs'), t('The plot twist was in the logs.', 'El giro de trama estaba en los logs.')],
+  debug: [t('Bug detective', 'Detective de bugs'), t('The bug was innocent until proven reproducible.', 'El bug era inocente hasta que volvió a fallar.')],
   design: [t('Pixel lawyer', 'Abogado del píxel'), t('Yes, the spacing was evidence.', 'Sí, el espaciado era evidencia.')],
   research: [t('Tab collector', 'Coleccionista de pestañas'), t('One source is a starting point.', 'Una fuente es apenas el principio.')],
   shipping: [t('Release captain', 'Capitán del deploy'), t('Your favorite tense is “shipped”.', 'Tu verbo favorito es «publicar».')],
   business: [t('Serial pitcher', 'Pitcher en serie'), t('Step one: open another deck.', 'Paso uno: abrir otro deck.')],
   automating: [t('Automation fan', 'Fan de automatizar'), t('Doing it twice was one time too many.', 'Hacerlo dos veces ya era demasiado.')],
   writing: [t('Draft whisperer', 'Editor incansable'), t('It just needed one more pass.', 'Solo faltaba una última pasada.')],
-  building: [t('The Scope Creep', 'El del «proyectito»'), t('The MVP had an MVP.', 'El MVP terminó con su propio MVP.')],
+  building: [t('The Scope Creep', 'El del «proyectito»'), t('That little project grew legs.', 'Ese proyectito acabó con vida propia.')],
 };
 const moments = {
-  hypothetical: [t('“Hear me out.”', '«A ver, y si…»'), t('A what-if question worth revisiting.', 'Una pregunta hipotética que vale la pena volver a leer.')],
-  confession: [t('“This sounds weird…”', '«Igual suena raro…»'), t('An actual question that came with a disclaimer.', 'Una pregunta real que venía con advertencia.')],
-  unexpected: [t('Plot twist.', 'Giro de trama.'), t('An actual question with a subject nobody saw coming.', 'Una pregunta real con un tema que nadie vio venir.')],
+  hypothetical: [t('But what if…?', 'Pero ¿y si…?'), t('You wanted to know what might happen if you tried something different.', 'Quisiste saber qué pasaría si probabas algo distinto.')],
+  confession: [t('Hear me out.', 'Escúchame tantito.'), t('You knew it sounded a little odd and asked anyway.', 'Sabías que sonaba raro y preguntaste de todos modos.')],
+  unexpected: [t('That escalated.', 'Se puso raro.'), t('One question took the chat somewhere unexpected.', 'Una pregunta llevó el chat por donde nadie esperaba.')],
 };
 const pitchLabels = {
   education: t('Edtech', 'Edtech'), notes: t('Smarter notes', 'Notas más listas'),
@@ -218,27 +218,27 @@ function nextYearMove(s, mainTheme, themeCount, retries) {
   if (retries >= 8 && retries / s.total >= .05) {
     return [
       t('Bring receipts.', 'Trae pruebas.'),
-      t('Give your agent one example and a pass/fail check before asking for another revision.',
-        'Dale a tu agente un ejemplo y una prueba clara antes de pedir otra revisión.'),
+      t('Show AI one example of what good looks like before you say “try again.”',
+        'Enséñale a la IA un ejemplo de cómo debe quedar antes de pedirle «otra vez».'),
       t(`“Try again” had ${n(retries)} appearances. Give it a smaller role.`,
         'Tu frase «otra vez» merece vacaciones.'),
     ];
   }
   if (s.pitchMessages >= 2 && ['building', 'business', 'design'].includes(mainTheme)) {
     return [
-      t('One pitch. 48h.', 'Un pitch. 48 h.'),
+      t('One idea. 48 hours.', 'Una idea. 48 horas.'),
       t('Pick one idea. Give yourself 48 hours to make a tiny demo and show it to one person.',
         'Elige una idea. En 48 horas, arma una mini demo y enséñasela a una persona.'),
-      t(`Your logs had ${n(s.pitchMessages)} pitch signals. The next slide deck can wait.`,
-        `Aparecieron ${n(s.pitchMessages)} señales de pitch. El siguiente deck puede esperar.`),
+      t(`You brought up ideas ${n(s.pitchMessages)} times. The next slide deck can wait.`,
+        `Sacaste ideas ${n(s.pitchMessages)} veces. La siguiente presentación puede esperar.`),
     ];
   }
   if (mainTheme === 'debug' && themeCount >= 3) {
     return [
       t('Make it fail first.', 'Primero, haz que falle.'),
-      t('Give your agent the smallest example that reproduces a bug. Turn it into a test before the fix.',
-        'Dale a tu agente el ejemplo más corto que reproduzca un bug. Haz la prueba antes del arreglo.'),
-      t(`${n(themeCount)} messages matched debugging. The detective deserves a day off.`,
+      t('Show AI the shortest way to make the bug happen. Then ask it to check that the fix works.',
+        'Muéstrale a la IA la forma más corta de provocar el bug. Luego pídele que compruebe el arreglo.'),
+      t(`You asked about bugs ${n(themeCount)} times. The detective deserves a day off.`,
         `${n(themeCount)} mensajes sobre bugs. El detective merece un día libre.`),
     ];
   }
@@ -247,23 +247,23 @@ function nextYearMove(s, mainTheme, themeCount, retries) {
       t('Close the tabs.', 'Cierra las pestañas.'),
       t('End your next rabbit hole with one decision, one source, and one thing to try.',
         'Cierra tu próxima investigación con una decisión, una fuente y algo que probar.'),
-      t(`${n(themeCount)} messages matched research. Honor them with an actual decision.`,
+      t(`Research came up in ${n(themeCount)} messages. Honor them with an actual decision.`,
         `${n(themeCount)} mensajes tocaron investigación. Hónralos tomando una decisión.`),
     ];
   }
   if (mainTheme === 'automating' && themeCount >= 3) {
     return [
       t('Delete a chore.', 'Borra un pendiente.'),
-      t('Pick one thing you did twice this week and turn it into a reusable workflow.',
-        'Elige algo que hiciste dos veces esta semana y conviértelo en un flujo reutilizable.'),
+      t('Pick one thing you did twice this week and ask AI to make it easier next time.',
+        'Elige algo que hiciste dos veces esta semana y pídele a la IA que te lo haga más fácil la próxima vez.'),
       t(`Automation came up in ${n(themeCount)} messages. Give it something boring to do.`,
         `La automatización apareció en ${n(themeCount)} mensajes. Ponla a hacer algo aburrido.`),
     ];
   }
   return [
-    t('Ship one tiny win.', 'Saca algo chiquito.'),
-    t('Start your next AI session by naming one thing you can finish and show today.',
-      'Empieza tu próxima sesión nombrando algo que puedas terminar y mostrar hoy.'),
+    t('Finish one small thing.', 'Acaba algo chiquito.'),
+    t('Open your next chat with one thing you want to finish and show today.',
+      'Abre tu próximo chat diciendo qué quieres acabar y mostrar hoy.'),
     t('The side quest can have a spin-off.', 'La misión secundaria puede tener su propio spin-off.'),
   ];
 }
@@ -298,7 +298,7 @@ function buildCards(s) {
   const chatHabit = context.find(item => item.habit)?.habit;
   const chatQuestion = context.find(item => item.oddQuestion)?.oddQuestion;
   const [question, questionDetail] = moments[s.oddQuestion || chatQuestion] || [
-    t('Mystery unsolved', 'Misterio sin resolver'), t('No unusual question stood out in the available logs.', 'No destacó una pregunta rara en los registros disponibles.'),
+    t('Mystery unsolved', 'Misterio sin resolver'), t('Nothing especially weird jumped out this year.', 'Nada especialmente raro saltó a la vista este año.'),
   ];
   const [persona, personaJoke] = themeCount >= 3 ? personas[mainTheme] : [
     t('In the making', 'En construcción'), t('Your next project might give it a name.', 'Tu siguiente proyecto podría darle nombre.'),
@@ -318,7 +318,7 @@ function buildCards(s) {
   add('cover', t('YEAR IN REVIEW', 'RESUMEN ANUAL'), t('My year with AI', 'Mi año con la IA'), String(s.year),
     sources.join(' + '), t('You said it was a quick question.', 'Dijiste que era una pregunta rápida.'));
   add('volume', t('THE NUMBERS', 'LOS NÚMEROS'), t('One more message', 'Un mensaje más'), n(s.total),
-    t(`text messages across ${n(s.sessions)} sessions`, `mensajes de texto en ${n(s.sessions)} sesiones`),
+    t(`text messages across ${n(s.sessions)} chats`, `mensajes de texto en ${n(s.sessions)} chats`),
     s.activeDays >= 5 && dayMultiple >= 2
       ? t(`Your busiest day hit ${n(s.busiestDay)} prompts. That’s ${dayContrast}× your usual active day.`,
         `Tu día más intenso tuvo ${n(s.busiestDay)} mensajes. Eso es ${dayContrast}× un día típico.`)
@@ -326,57 +326,59 @@ function buildCards(s) {
         `Mejor racha: ${n(s.streak)} días. Y eso que era «solo una cosa».`));
   add('hours', t('PEAK HOUR', 'HORA PICO'), t('Clocked in', 'Hora de fichar'), few ? pending : hoursTied > 1 ? t('A tie', 'Empate') : hour,
     few ? t('Five messages unlock your hourly pattern.', 'Con cinco mensajes aparece tu patrón por hora.') :
-      hoursTied > 1 ? t(`${hoursTied} hours tied for the most messages`, `${hoursTied} franjas empataron en mensajes`) :
+      hoursTied > 1 ? t(`${hoursTied} hours shared first place`, `${hoursTied} franjas empataron en mensajes`) :
         t(`${n(s.hours[peak(s.hours)])} messages between ${hour} and the next hour`, `${n(s.hours[peak(s.hours)])} mensajes a partir de las ${hour}`),
     night >= 3
       ? t(`${n(night)} prompts between midnight and 5 a.m. The bot had the night shift.`,
         `${n(night)} mensajes entre medianoche y las 5 a. m. Al bot le tocó turno nocturno.`)
       : t('The midnight shift stayed quiet.', 'El turno de medianoche estuvo tranquilo.'),
     {values: s.hours});
-  add('season', t('PLOT TWIST', 'GIRO DE TRAMA'), t('Side quest unlocked', 'Misión secundaria'),
-    quest ? t(`${n(quest[2])} min`, `${n(quest[2])} min`) : t('Stayed on track', 'Sin desvíos'),
-    quest ? t('Between two topic signals in the same session.', 'Entre dos temas detectados en la misma sesión.')
-      : t('No quick topic switch surfaced in the logs.', 'No apareció un cambio rápido de tema en los registros.'),
-    monthsTied === 1 ? t(`${month} alone got ${monthShare}% of your prompts. Your calendar was doing overtime.`,
-      `Solo en ${month} mandaste el ${monthShare}% de tus mensajes. Tu calendario hizo horas extra.`)
-      : t('One tab, many possibilities.', 'Una pestaña, muchas posibilidades.'),
+  add('season', t('SAME CHAT. NEW PLAN.', 'MISMO CHAT. OTRO PLAN.'), t('Plot Twist', 'Giro de trama'),
+    quest ? t(`${n(quest[2])} min later`, `${n(quest[2])} min después`) : t('Stayed on track', 'Sin desvíos'),
+    quest ? t(`You went from ${questTopics[0].toLowerCase()} to ${questTopics[1].toLowerCase()} in the same chat.`,
+      `Pasaste de ${questTopics[0].toLowerCase()} a ${questTopics[1].toLowerCase()} en el mismo chat.`)
+      : t('We couldn’t find a quick change of subject.', 'No encontramos un cambio rápido de tema.'),
+    quest ? t('Even the bot had to catch up.', 'Hasta al bot le costó seguirte.')
+      : t('For once, one thing really was one thing.', 'Por una vez, una cosa sí fue una cosa.'),
     {questTopics});
   add('themes', t('TOP TOPICS', 'TUS TEMAS MÁS COMUNES'), t('On heavy rotation', 'Tu tema en repeat'),
     themeCount ? themeLabels[mainTheme] : t('Still open', 'Por descubrir'),
-    themeCount ? t(`${n(themeCount)} messages matched your top topic`, `${n(themeCount)} mensajes sobre tu tema principal`) :
-      t('The available messages did not match a tracked topic.', 'Los mensajes disponibles no coincidieron con los temas que medimos.'),
-    chatThemes.length ? t(`Chat context also surfaced ${chatThemes.slice(0, 3).join(', ')}.`, `El contexto de chat también apunta a ${chatThemes.slice(0, 3).join(', ')}.`) :
-      t('A message can match more than one topic.', 'Un mensaje puede coincidir con varios temas.'),
+    themeCount ? t(`${n(themeCount)} messages about your favorite topic`, `${n(themeCount)} mensajes sobre tu tema principal`) :
+      t('No favorite topic stood out.', 'Ningún tema se llevó el primer lugar.'),
+    chatThemes.length ? t(`You also talked about ${chatThemes.slice(0, 3).join(', ')}.`, `También hablaste de ${chatThemes.slice(0, 3).join(', ')}.`) :
+      monthsTied === 1 ? t(`${month} alone got ${monthShare}% of your messages. Your calendar was doing overtime.`,
+        `Solo en ${month} mandaste el ${monthShare}% de tus mensajes. Tu calendario hizo horas extra.`)
+        : t('Coming back for one last question, again.', 'Y vuelta con una última pregunta.'),
     {ranks: themeRanks.map(([key, count]) => [themeLabels[key], count])});
   add('pitches', t('THE IDEA VAULT', 'LA BÓVEDA DE IDEAS'), t('Pitch deck fever', 'Otro pitch más'), n(s.pitchMessages),
-    t(`pitch signals across ${n(s.pitchSessions)} sessions`, `señales de pitch en ${n(s.pitchSessions)} sesiones`),
-    chatPitch ? t('Chat context also suggests a pitch.', 'El contexto de chat también sugiere un pitch.') :
+    t(`messages about ideas you wanted to try, across ${n(s.pitchSessions)} chats`, `mensajes sobre ideas que querías probar, en ${n(s.pitchSessions)} chats`),
+    chatPitch ? t('You brought up ideas in chat, too.', 'También soltaste ideas en el chat.') :
       s.pitchMessages ? t('“Quick idea” was apparently a recurring meeting.', '«Idea rápida» terminó siendo una junta recurrente.') :
-        t('No pitch signals in the available logs.', 'Sin señales de pitch en los registros disponibles.'),
+        t('No big idea popped up in the chats we could see.', 'No salió ninguna gran idea en los chats que pudimos ver.'),
     {subjects: pitchSubjects});
   add('odd', t('QUESTION OF THE YEAR', 'PREGUNTA DEL AÑO'),
-    t('Out of pocket', 'Tu pregunta más random'), question, questionDetail,
-    !s.oddQuestion && chatQuestion ? t('A clue from chat context.', 'Una pista del contexto de chat.') :
-      t('That rabbit hole had a basement.', 'Ese agujero de conejo tenía sótano.'));
+    t('You asked what?', '¿Preguntaste qué?'), question, questionDetail,
+    !s.oddQuestion && chatQuestion ? t('It stood out in your chats.', 'Destacó entre tus chats.') :
+      t('The AI probably needed a minute.', 'La IA seguramente necesitó un minuto.'));
   add('habit', t('YOUR REPEAT OFFENSE', 'TU DELITO RECURRENTE'), t('The Receipt', 'El recibo'),
     catchphrase || chatHabit ? habitLabels[catchphrase || chatHabit] : t('Mixing it up', 'Sin estribillo'),
     catchphrase ? t(`×${n(s.habits[catchphrase])} messages with this phrase or a variant`, `×${n(s.habits[catchphrase])} mensajes con esta frase o una variante`) :
-      chatHabit ? t('A habit suggested by qualitative chat context.', 'Un hábito que sugiere el contexto cualitativo de chat.') :
-        t('None of the tracked phrases showed up twice.', 'Ninguna de las frases que medimos apareció dos veces.'),
+      chatHabit ? t('Something you kept coming back to in chat.', 'Algo que se repetía en tus chats.') :
+        t('No catchphrase took the crown.', 'Ninguna frase se quedó con la corona.'),
     courtesyRatio >= 3
       ? t(`“Please” showed up ${n(courtesyRatio)}× as often as “thanks.” Someone’s due a performance review.`,
         `Dijiste «por favor» ${n(courtesyRatio)}× más que «gracias». Al bot le urge su evaluación de desempeño.`)
       : catchphrase ? habitJokes[catchphrase] : t('The script is still improvising.', 'El guion sigue improvisando.'),
     {tallies: [[t('PLEASE', 'POR FAVOR'), n(please)], [t('THANKS', 'GRACIAS'), n(thanks)]]});
   add('persona', t('YOUR BUILDING STYLE', 'TU FORMA DE TRABAJAR'), t('Your AI alter ego', 'Tu alter ego'), persona,
-    themeCount >= 3 ? t(`${n(themeCount)} messages hinted at ${themeLabels[mainTheme].toLowerCase()}`,
-      `${n(themeCount)} mensajes dieron pistas de ${themeLabels[mainTheme].toLowerCase()}`) :
+    themeCount >= 3 ? t(`${n(themeCount)} messages about ${themeLabels[mainTheme].toLowerCase()}`,
+      `${n(themeCount)} mensajes sobre ${themeLabels[mainTheme].toLowerCase()}`) :
       t('A few more similar messages will reveal your alter ego.', 'Unos mensajes más sobre el mismo tema revelarán tu alter ego.'),
     personaJoke);
   add('split', t('AGENT LINEUP', 'EL EQUIPO'), t('Your AI lineup', 'Tu equipo de IA'),
     leaders.length > 1 ? t('A tie', 'Empate') : sources[0],
     leaders.length > 1 ? t(`${n(sourceCount)} messages each with ${leaders.join(' + ')}`, `${n(sourceCount)} mensajes por agente entre ${leaders.join(' + ')}`) :
-      t(`${n(Math.round(ratio * 100))}% of your recognized messages`, `${n(Math.round(ratio * 100))}% de tus mensajes reconocidos`),
+      t(`${n(Math.round(ratio * 100))}% of your messages`, `${n(Math.round(ratio * 100))}% de tus mensajes`),
     split.map(([key, value]) => `${labels[key]} ${n(value)}`).join('  /  '), {ratio});
   const nextYear = String(s.year + 1);
   add('next-year', t('NEXT YEAR, SAME CHAOS', 'AÑO NUEVO, MISMO CAOS'),
@@ -644,6 +646,9 @@ function showReceipts() {
   const examples = card.id === 'pitches' ? state.receipts?.pitches
     : card.id === 'odd' && state.receipts?.question ? [state.receipts.question] : [];
   const panel = byId('receipts');
+  byId('receipt-title').textContent = card.id === 'odd'
+    ? t('Read the actual question (private)', 'Leer la pregunta original (privado)')
+    : t('Read your actual ideas (private)', 'Leer tus ideas originales (privado)');
   panel.hidden = !examples?.length;
   panel.open = false;
   const items = (examples || []).map(example => {
@@ -824,12 +829,11 @@ async function runExport(action) {
 
 const copy = {
   edition: state.demo ? t('SYNTHETIC DEMO', 'DEMO CON DATOS FICTICIOS') : state.shared ? t('SHARED RECAP', 'RESUMEN COMPARTIDO') : t('LOCAL RECAP', 'RESUMEN LOCAL'),
-  heading: state.demo ? t('Your year, in prompts.', 'Tu año en mensajes.') : t('The year you prompted.', 'Un año de hablar con la IA.'),
+  heading: state.demo ? t('Your year, in prompts.', 'Tu año en mensajes.') : t('Your year with AI.', 'Un año de hablar con la IA.'),
   intro: state.demo ? t('Explore a fictional year across chat and coding agents. Run the skill locally to make yours.', 'Explora un año ficticio entre chats y sesiones de código del mismo proveedor. Ejecuta la skill en tu equipo para hacer el tuyo.')
-    : t('Browse the cards and choose what goes into your export.', 'Explora las tarjetas y elige cuáles quieres compartir.'),
+    : t('Flip through your year. Share the cards you like.', 'Explora las tarjetas y elige cuáles quieres compartir.'),
   source: t('Install the skill ↗', 'Instalar la skill ↗'),
-  'receipt-title': t('Open private receipts', 'Abrir recibos privados'),
-  'receipt-note': t('Actual snippets from your history. These stay in this local viewer.', 'Extractos reales de tu historial. Se quedan en este visor local.'),
+  'receipt-note': t('From your own chats. Only you see this here.', 'De tus propios chats. Solo tú los ves aquí.'),
   'share-line-label': t('Write a line you’re comfortable sharing', 'Escribe una frase que quieras compartir'),
   'apply-line': t('Put this line on my card', 'Poner esta frase en mi tarjeta'),
   'copy-prompt': t('Copy prompt for ChatGPT', 'Copiar prompt para ChatGPT'),
@@ -841,8 +845,8 @@ const copy = {
   pdf: t('LinkedIn PDF', 'PDF de LinkedIn'),
   web: t('Web page HTML', 'Página web HTML'),
   caption: t('Show caption draft', 'Ver texto para el post'),
-  privacy: t('Exports contain only the selected cards or the current PNG. Totals reflect recognized text messages from the sources shown. Themes are based on keyword matches.',
-    'Cada descarga contiene las tarjetas seleccionadas o el PNG actual. Los totales reflejan los mensajes de texto reconocidos en las fuentes indicadas. Los temas se estiman por palabras clave.'),
+  privacy: t('Exports contain only the selected cards or the current PNG. Counts come from the chats we could read. Topics are best guesses.',
+    'Cada descarga contiene las tarjetas seleccionadas o el PNG actual. Contamos los chats que pudimos leer. Los temas son aproximados.'),
 };
 
 document.documentElement.lang = state.lang;
@@ -853,7 +857,7 @@ if (state.stats) {
   const contexts = state.stats.chatContext || {};
   const details = (state.sourcePair || Object.keys(counts)).map(key => {
     const status = counts[key] ? n(counts[key]) :
-      contexts[key] ? t('context only', 'solo contexto') : t('no messages counted', 'sin mensajes contabilizados');
+      contexts[key] ? t('context only', 'solo contexto') : t('no messages found', 'sin mensajes encontrados');
     let breakdown = '';
     if (key === 'chatgpt' && workCount && chatLabel !== 'ChatGPT Work') {
       breakdown = t(` (${n(workCount)} local Work)`, ` (${n(workCount)} de Work local)`);

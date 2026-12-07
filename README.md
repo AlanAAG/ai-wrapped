@@ -50,7 +50,7 @@ Cover, activity, peak hour, side quest, top topics, pitches, unexpected question
 
 ## Share your recap
 
-Open **Private receipts** on the idea and question cards to read short examples pulled from your own messages. They stay in your local viewer. Write and apply a share-safe line if you want to tell that story on the exported card. Use `--private-receipts` if you run the generator directly.
+On the idea and question cards, open **Read your actual ideas** or **Read the actual question** to see examples pulled from your messages. They stay in your local viewer. Write and apply a share-safe line if you want to tell that story on the exported card. Use `--private-receipts` if you run the generator directly.
 
 - **Instagram.** Pick a card and tap **Share Story** below it. On supported browsers this opens the system share menu. The download button gives you the 9:16 PNG for Instagram Stories. For several cards at once, use **Selected Stories ZIP**.
 - **LinkedIn.** Keep the cards you want to publish and download **LinkedIn PDF**. Attach it to your post as a document. **Show caption draft** gives you a starting point. [LinkedIn document posts](https://www.linkedin.com/help/linkedin/answer/a519831)
