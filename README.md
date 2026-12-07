@@ -1,10 +1,18 @@
 # AI Wrapped
 
-Your year across AI chat and coding agents, in Stories. Find your peak hour, your top topics, your recurring pitches, and the question that went off script. The skill pairs your chat history with the same provider’s local coding logs and turns them into one deck you can share.
+Your year with AI, in 11 cards. Find your peak hour, the ideas you kept pitching, the question that went off the rails, and one move to try next year.
 
-## Install once
+[Try the live demo](https://alanaag.github.io/ai-wrapped/) · [Download the skill ZIP](https://github.com/AlanAAG/ai-wrapped/releases/latest/download/ai-wrapped-skill.zip)
 
-Use a current [GitHub CLI](https://cli.github.com/) and Python 3.9+. Pick your agent:
+![Three example AI Wrapped cards: Plot Twist, Pitch Deck Fever, and Your 2027 Move](docs/images/example-cards.png)
+
+*Screenshots from the demo with fictional data.*
+
+## Install once, then run
+
+### Codex or Claude Code
+
+You’ll need [GitHub CLI with `gh skill` support](https://cli.github.com/manual/gh_skill_install) and Python 3.9 or later.
 
 **Codex**
 
@@ -12,7 +20,7 @@ Use a current [GitHub CLI](https://cli.github.com/) and Python 3.9+. Pick your a
 gh skill install AlanAAG/ai-wrapped ai-wrapped --agent codex --scope user
 ```
 
-Open a new local session and type `$ai-wrapped`.
+Open a new Codex chat and type **`$ai-wrapped`**.
 
 **Claude Code**
 
@@ -20,65 +28,58 @@ Open a new local session and type `$ai-wrapped`.
 gh skill install AlanAAG/ai-wrapped ai-wrapped --agent claude-code --scope user
 ```
 
-Open a new local session and type `/ai-wrapped`.
+Open a new Claude Code chat and type **`/ai-wrapped`**.
 
-Already have this repository on your machine? Run `bash install.sh both` from its folder. On Mac or Linux you can also install just one with `bash install.sh codex` or `bash install.sh claude`.
-
-## Run it once
-
-Say **“Make my AI Wrapped.”** The skill comes back with the recap in the same turn. On Codex and Claude Code it looks for readable local history. In a supported ChatGPT or Claude chat it uses the conversation context it can access. That edition keeps the same eleven cards and share tools, with clear gaps where message counts or hours are unavailable.
-
-To use it in chat, upload a ZIP containing the `skills/ai-wrapped` folder where custom skills are supported. [Skills in ChatGPT](https://help.openai.com/en/articles/20001066-skills-in-chatgpt) · [Skills in Claude](https://support.claude.com/en/articles/12512180-use-skills-in-claude)
-
-## Try it without installing
-
-- **ChatGPT or Claude.** [Copy the quick prompt](skills/ai-wrapped/assets/chatgpt-prompt.txt) into a regular chat. It makes a qualitative recap using the context available there and gives you a Story to screenshot. [How ChatGPT memory works](https://help.openai.com/en/articles/8590148-memory-in-chatgpt)
-- **Demo.** Open [the demo HTML](docs/index.html) in your browser to see a fictional recap and try the downloads.
-
-## Use chat and code together
-
-Pick one pair from the account you want to recap. **OpenAI** combines local ChatGPT Work sessions and any supplied ChatGPT export with Codex. **Anthropic** combines Claude Chat with Claude Code.
-
-In Codex, run `$ai-wrapped` to include local Work sessions automatically. To add cloud chats, say **“Run AI Wrapped with my ChatGPT export at [path].”** In Claude Code, say **“Run AI Wrapped with my Claude Chat export at [path].”** The viewer lists the two sources for your provider and shows if either contributed no messages. You can also run either command directly:
+<details>
+<summary>Install without GitHub CLI on macOS or Linux</summary>
 
 ```sh
-python3 skills/ai-wrapped/scripts/wrapped.py --provider openai --chatgpt-export "/path/to/openai-export.zip"
-python3 skills/ai-wrapped/scripts/wrapped.py --provider anthropic --claude-export "/path/to/anthropic-export.zip"
+git clone https://github.com/AlanAAG/ai-wrapped.git
+cd ai-wrapped
+bash install.sh both
 ```
 
-Each import accepts a ZIP, a conversations JSON file, or an extracted folder. Repeat the flag for split exports from the same account. [ChatGPT export help](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data) · [Claude export help](https://support.claude.com/en/articles/9450526-export-your-claude-data)
+Use `codex` or `claude` in place of `both` to install just one.
 
-To add context from a different chat manually, paste the [quick context prompt](skills/ai-wrapped/assets/chat-context-prompt.txt) in ChatGPT or Claude, then give its JSON response to the installed skill. The chat cues may supplement topics, pitches, habits, and the wildcard card. The activity totals and streak use actual messages from the logs and any imports.
+</details>
 
-## The same eleven cards every time
+### ChatGPT or Claude in your browser
 
-Cover, activity, peak hour, side quest, top topics, pitches, unexpected question, catchphrase, alter ego, agent lineup, and one recommendation for next year based on your patterns. Every card keeps its spot, colors, and title. If a pattern is missing, its card says so. Selected downloads keep the original card numbers.
+1. [Download `ai-wrapped-skill.zip`](https://github.com/AlanAAG/ai-wrapped/releases/latest/download/ai-wrapped-skill.zip).
+2. Upload it in your app’s Skills settings. In Claude, go to **Customize → Skills → Create skill → Upload a skill**. In eligible ChatGPT workspaces, go to **Plugins → Skills → Add → Upload from your computer**. [Claude guide](https://support.claude.com/en/articles/12512180-use-skills-in-claude) · [ChatGPT guide](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)
+3. Say **“Make my AI Wrapped.”**
 
-## Share your recap
+If your account doesn’t have Skills, use the [copy-and-paste prompt](skills/ai-wrapped/assets/chatgpt-prompt.txt) in a regular chat.
 
-On the idea and question cards, open **Read your actual ideas** or **Read the actual question** to see examples pulled from your messages. They stay in your local viewer. Write and apply a share-safe line if you want to tell that story on the exported card. Use `--private-receipts` if you run the generator directly.
+## Share a card
 
-- **Instagram.** Pick a card and tap **Share Story** below it. On supported browsers this opens the system share menu. The download button gives you the 9:16 PNG for Instagram Stories. For several cards at once, use **Selected Stories ZIP**.
-- **LinkedIn.** Keep the cards you want to publish and download **LinkedIn PDF**. Attach it to your post as a document. **Show caption draft** gives you a starting point. [LinkedIn document posts](https://www.linkedin.com/help/linkedin/answer/a519831)
-- **Web.** **Web page HTML** downloads a standalone page with the cards you selected. Host the resulting `index.html` with GitHub Pages or another static host. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+- **Instagram Stories.** Pick a card, then tap **Share Story** or **Download Story** for a 9:16 PNG.
+- **LinkedIn.** Select the cards you want, download **LinkedIn PDF**, and attach it as a document to your post.
+- **A link.** Download **Web page HTML** and upload that file to a static host.
 
-## What it reads
+## What goes into your Wrapped
 
-The skill counts recognized text messages from the included coding logs and chat exports for the selected year. Codex and local ChatGPT Work can also recover messages from the desktop history database, read-only, when the original transcript is missing. On macOS, the viewer shows how many Codex messages came through Obsidian’s Claudian plugin. Your local viewer and exports contain aggregate stats and fixed labels. The generator runs on your device with no API calls or telemetry. Theme categories, pitch detection, and the alter ego use keyword heuristics. A pitch count measures matching messages and sessions.
+Codex pairs with ChatGPT, including local ChatGPT Work sessions where available. Claude Code pairs with Claude Chat. For the chat side, the local skill can use an export you already have. Give it the file path when you run it. With just chat context, you still get the same card order and a next-year move, with plain-language gaps for counts or activity times it can’t measure.
 
-The ChatGPT prompt works within ChatGPT and uses only the context that chat can reference. Its recap is qualitative. Your exact usage totals require a data source that can be counted.
+The local generator runs on your computer. Private excerpts appear in your local viewer and stay out of downloads. Your selected cards and any share line you write are what gets exported.
 
-## Advanced
-
-Run the generator directly or change the year, language, time zone, or agent:
+<details>
+<summary>Direct commands, chat imports, and development</summary>
 
 ```sh
-python3 skills/ai-wrapped/scripts/wrapped.py --lang es --year 2026 --agent codex
+python3 skills/ai-wrapped/scripts/wrapped.py --provider openai --chatgpt-export "/path/to/chatgpt-export.zip"
+python3 skills/ai-wrapped/scripts/wrapped.py --provider anthropic --claude-export "/path/to/claude-export.zip"
 ```
 
-Use `--help` for all options. To rebuild the fictional demo, generate a new HTML file with `--demo --lang es --year 2026 --output PATH` and replace `docs/index.html` with it.
+Supply an original ZIP, conversations JSON, or extracted folder. Repeat the flag for split exports from the same account. Use `--lang es` for Spanish, `--year` for an earlier year, and `--help` for other options. One run uses one provider pair. [ChatGPT export help](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data) · [Claude export help](https://support.claude.com/en/articles/9450526-export-your-claude-data)
+
+The Codex reader can recover locally cached messages when transcript files are missing and detects Claudian on macOS. The recap counts readable text messages. Topics, idea pitches, and recurring phrases are estimates based on wording.
 
 ```sh
 python3 -m unittest discover -s tests
 node --check skills/ai-wrapped/assets/viewer.js
 ```
+
+To regenerate the public demo, use `--demo --lang en --year 2026 --output PATH` and replace `docs/index.html` with the result.
+
+</details>
