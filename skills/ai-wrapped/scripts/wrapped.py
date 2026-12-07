@@ -696,7 +696,8 @@ def main():
     if options.output:
         output = options.output.expanduser().resolve()
     else:
-        output = Path(tempfile.mkdtemp(prefix=f'ai-wrapped-{year}-')) / 'index.html'
+        filename = 'private-recap.html' if options.private_receipts and not options.demo else 'index.html'
+        output = Path(tempfile.mkdtemp(prefix=f'ai-wrapped-{year}-')) / filename
     try:
         with os.fdopen(os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='utf-8') as handle:
             if context_cards is not None:

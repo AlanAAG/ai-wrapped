@@ -1,6 +1,9 @@
 'use strict';
 
 const state = JSON.parse(document.getElementById('wrapped-state').textContent);
+// Keep the static markup for sharing before the private viewer renders any data.
+const shareTemplate = document.documentElement.cloneNode(true);
+shareTemplate.querySelector('#wrapped-state').textContent = '';
 const es = state.lang === 'es';
 const t = (english, spanish) => es ? spanish : english;
 const number = new Intl.NumberFormat(es ? 'es' : 'en');
@@ -637,24 +640,9 @@ function dataUrlBytes(dataUrl) {
 }
 
 function webBlob(selection) {
-  // Clone the offline viewer and discard its original data and runtime UI.
-  const page = document.documentElement.cloneNode(true);
+  const page = shareTemplate.cloneNode(true);
   const safeState = {lang: state.lang, year: state.year || state.stats.year, demo: state.demo, cards: selection, shared: true, contextBased: Boolean(state.contextBased)};
   page.querySelector('#wrapped-state').textContent = JSON.stringify(safeState).replace(/</g, '\\u003c');
-  page.querySelector('#steps').replaceChildren();
-  page.querySelector('#position').textContent = '';
-  page.querySelector('#card').removeAttribute('aria-label');
-  page.querySelector('#status').textContent = '';
-  page.querySelector('#receipt-entries').replaceChildren();
-  page.querySelector('#receipts').open = false;
-  page.querySelector('#receipts').hidden = true;
-  page.querySelector('#share-line').textContent = '';
-  page.querySelector('#coverage').textContent = '';
-  page.querySelector('#coverage').hidden = true;
-  page.querySelector('#quick-status').textContent = '';
-  page.querySelector('#quick-prompt').textContent = '';
-  page.querySelector('#caption-text').textContent = '';
-  page.querySelector('#caption-text').hidden = true;
   return new Blob(['<!doctype html>\n', page.outerHTML], {type: 'text/html;charset=utf-8'});
 }
 

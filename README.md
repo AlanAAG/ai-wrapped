@@ -55,13 +55,15 @@ If your account doesn’t have Skills, use the [copy-and-paste prompt](skills/ai
 
 - **Instagram Stories.** Pick a card, then tap **Share Story** or **Download Story** for a 9:16 PNG.
 - **LinkedIn.** Select the cards you want, download **LinkedIn PDF**, and attach it as a document to your post.
-- **A link.** Download **Web page HTML** and upload that file to a static host.
+- **A link.** Download **Web page HTML** and upload that download to a static host. Keep your original recap file on your device.
 
 ## What goes into your Wrapped
 
 Codex pairs with ChatGPT, including local ChatGPT Work sessions where available. Claude Code pairs with Claude Chat. For the chat side, the local skill can use an export you already have. Give it the file path when you run it. With just chat context, you still get the same card order and a next-year move, with plain-language gaps for counts or activity times it can’t measure.
 
-The local generator runs on your computer. Private excerpts appear in your local viewer and stay out of downloads. Your selected cards and any share line you write are what gets exported.
+The local generator reads the available logs on your computer and runs offline. If multiple people or accounts use the same local profile, those logs can include activity from more than one account. The chat versions work with whatever context is available to that chat.
+
+Keep the original `private-recap.html` on your device. It can contain excerpts from your prompts. Use the viewer’s download buttons to share selected cards and review them before posting, especially if you added your own share line.
 
 <details>
 <summary>Direct commands, chat imports, and development</summary>

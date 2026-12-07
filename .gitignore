@@ -1,5 +1,12 @@
 # Your mined chat data stays on your laptop
 *.json
+*.jsonl
+*.zip
+*.sqlite*
+.env
+.env.*
+!.env.example
+private-recap.html
 data/
 build/private.html
 .DS_Store
@@ -13,5 +20,8 @@ build/private.html
 
 /.firecrawl/
 /ai-wrapped-*/
+/ai-wrapped-*.html
+/artifacts/
+/outputs/
 /wrapped-output/
 __pycache__/
